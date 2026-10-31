@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; form-action 'none'">
+<title>Run Log Viewer</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <h1>Run Log Viewer</h1>
+  <div class="actions">
+    <label class="btn">Open folder<input id="pickFolder" type="file" webkitdirectory multiple hidden></label>
+    <label class="btn secondary">Open files<input id="pickFiles" type="file" multiple accept=".jsonl,.gz,.log,.json,.txt" hidden></label>
+    <button id="themeBtn" class="btn secondary" type="button" title="Switch light / dark">◐</button>
+  </div>
+</header>
+
+<div id="drop" class="drop" hidden><div>Drop log files or a folder</div></div>
+
+<main class="layout">
+  <aside class="side">
+    <div id="runCount" class="muted">No logs open</div>
+    <button id="overviewBtn" class="run-item overview" type="button" hidden>All runs</button>
+    <div id="runList"></div>
+  </aside>
+
+  <section class="content">
+    <div id="empty" class="empty">
+      <h2>Open run logs</h2>
+      <p>Open the folder <code>market-research logs pull</code> wrote (default <code>data/logs</code>), or some
+        <code>.jsonl</code> / <code>.jsonl.gz</code> files, or drop them here. Files are read in this
+        browser only; nothing is uploaded.</p>
+    </div>
+
+    <div id="overview" hidden>
+      <h2>All runs</h2>
+      <div id="ovChart" class="panel chart"></div>
+      <div class="panel"><table id="ovTable" class="grid"></table></div>
+    </div>
+
+    <div id="runView" hidden>
+      <div class="run-head">
+        <h2 id="runTitle"></h2>
+        <div id="runSub" class="muted"></div>
+      </div>
+      <div id="stats" class="stats"></div>
+      <div class="cols">
+        <div class="panel"><h3>Requests per host</h3><table id="hostTable" class="grid"></table></div>
+        <div class="panel"><h3>Longest pauses</h3><table id="gapTable" class="grid"></table></div>
+      </div>
+      <div class="panel">
+        <h3>Timeline <span class="muted small">drag across it to zoom in to a time window</span></h3>
+        <div id="timeline" class="chart"></div>
+      </div>
+      <div class="panel">
+        <h3>Events <span class="muted small">click to filter, click again to remove</span></h3>
+        <div id="eventTable" class="events"></div>
+      </div>
+
+      <div class="panel logs">
+        <div class="filters">
+          <div id="levelBtns" class="levels"></div>
+          <input id="search" type="search" placeholder="Search: words, key=value, -exclude, &quot;quoted text&quot;" spellcheck="false">
+          <span id="chips" class="chips"></span>
+          <span id="shown" class="muted small"></span>
+        </div>
+        <div class="log-head"><span>line</span><span>time (UTC)</span><span>+run</span><span>level</span><span>event</span><span>fields</span></div>
+        <div id="logList" class="log-list" tabindex="0"><div id="logSpacer" class="spacer"></div><div id="logRows"></div></div>
+      </div>
+    </div>
+  </section>
+
+  <aside id="detail" class="detail" hidden>
+    <div class="detail-head"><strong id="detailTitle"></strong><button id="detailClose" class="btn secondary" type="button">Close</button></div>
+    <div id="detailNav" class="muted small"></div>
+    <pre id="detailBody"></pre>
+  </aside>
+</main>
+
+<script src="parse.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

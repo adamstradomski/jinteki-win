@@ -39,6 +39,8 @@ app = typer.Typer(
 )
 fixtures_app = typer.Typer(help="Fixture maintenance (manual only; never run in CI).")
 app.add_typer(fixtures_app, name="fixtures")
+logs_app = typer.Typer(help="Run logs kept in the canonical store.")
+app.add_typer(logs_app, name="logs")
 log = logs.get("market_research.cli")
 
 
@@ -238,6 +240,54 @@ def report(fixtures: Fixtures = None) -> None:
         raise typer.Exit(EXIT_FAILURE)
     rep = stores.published.get_json(manifest["base_path"] + manifest["paths"]["quality"])
     typer.echo(json.dumps(rep, indent=2, ensure_ascii=False))
+
+
+def _day(value: str | None, option: str) -> date | None:
+    if value is None:
+        return None
+    try:
+        return date.fromisoformat(value)
+    except ValueError:
+        typer.echo(f"{option} must be a date YYYY-MM-DD, got {value!r}.", err=True)
+        raise typer.Exit(EXIT_FAILURE) from None
+
+
+@logs_app.command("pull")
+def logs_pull(
+    out: Annotated[Path, typer.Option(help="Directory the unzipped logs are written to.")] = Path(
+        "data/logs"
+    ),
+    since: Annotated[
+        str | None, typer.Option(help="Only runs started on or after this day (YYYY-MM-DD).")
+    ] = None,
+    until: Annotated[
+        str | None, typer.Option(help="Only runs started on or before this day (YYYY-MM-DD).")
+    ] = None,
+    command: Annotated[
+        str | None, typer.Option("--command", help="Only runs of this command, e.g. run-all.")
+    ] = None,
+    latest: Annotated[
+        int | None, typer.Option(min=1, help="Only the newest N runs (after the other filters).")
+    ] = None,
+    force: Annotated[
+        bool, typer.Option("--force", help="Download again even logs that are unchanged.")
+    ] = False,
+) -> None:
+    """Download run logs from the canonical store into OUT/<day>/<start>-<command>.jsonl, unzipped."""
+    from market_research.log_pull import pull
+
+    start, end = _day(since, "--since"), _day(until, "--until")
+    rt = _runtime(False)
+    rep = pull(rt.stores.canonical, out, since=start, until=end, command=command, latest=latest, force=force)
+    for rel in rep.downloaded:
+        typer.echo(f"downloaded {rel}")
+    for key, err in rep.failed:
+        typer.echo(f"failed {key}: {err}", err=True)
+    typer.echo(
+        f"{len(rep.downloaded)} downloaded, {len(rep.unchanged)} unchanged, {len(rep.failed)} failed"
+        f" -> {out.resolve()}"
+    )
+    raise typer.Exit(EXIT_FAILURE if rep.failed else EXIT_OK)
 
 
 @fixtures_app.command("refresh")

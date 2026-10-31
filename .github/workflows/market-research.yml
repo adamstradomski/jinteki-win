@@ -7,12 +7,14 @@ on:
       - "market-research/**"
       - "public/market-research/**"
       - "public/shared/jw/**"
+      - "test/trace/load-parser.mjs"
       - ".github/workflows/market-research.yml"
   pull_request:
     paths:
       - "market-research/**"
       - "public/market-research/**"
       - "public/shared/jw/**"
+      - "test/trace/load-parser.mjs"
       - ".github/workflows/market-research.yml"
 
 permissions:

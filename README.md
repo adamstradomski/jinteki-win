@@ -53,7 +53,7 @@ Run from the repository root. The Market Research pipeline has its own CLI, docu
 | `node --test test/worker/*.test.mjs` | Unit tests for the link shortener Worker in `src/`, with in-memory fakes for D1 and the other bindings (also run in CI). |
 | `node --test test/trace/*.test.mjs` | Trace's parser tests: the golden files (`UPDATE_GOLDEN=1` rewrites them), the hand-written log cases and the achievements (also run in CI). |
 | `node --test test/scripts/*.test.mjs` | Tests for the build scripts (`render-config`, `stamp-build`, `build-bookmarklet`, `build-tokens`); each runs a copy of its script in a temporary directory, so the repo is never touched. Also checks that `tokens.css` is what `build-tokens.mjs` generates. |
-| `node --test market-research/tests/ui/*.test.mjs` | Tests the Market Research page's data module against the pipeline's reference snapshot (also run in CI). |
+| `node --test market-research/tests/ui/*.test.mjs` | Tests the Market Research page's data module against the pipeline's reference snapshot, and the run log viewer's parser (`market-research/log-viewer/parse.js`) (also run in CI). |
 
 ## Deployment
 

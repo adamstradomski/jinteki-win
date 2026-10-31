@@ -48,10 +48,12 @@ market-research/
     config.py, clock.py       settings from environment variables, injectable clock
     storage.py, db.py         R2 and local object stores, DuckDB bulk inserts
     logs.py                   JSON logs, secret redaction, the run log upload
+    log_pull.py               `logs pull`: copy run logs from the store, unzipped
     testing.py                fixture transport behind --fixtures and the tests
     fixtures_refresh.py       `fixtures refresh`: capture one live tournament as fixtures
     schemas/                  JSON Schemas of the snapshot contract
     data/tiers.json           the tier-group mapping (the one place it lives)
+  log-viewer/                 a browser page to open pulled run logs and look into them (not deployed)
   tests/                      offline tests (network disabled) and anonymised fixtures
   Dockerfile, requirements.lock, .env.example
 ```
@@ -226,6 +228,7 @@ market-research backfill [--since YYYY-MM-DD] [--plan] [--phase 1|2|3] [--dry-ru
 market-research backfill --cobra ID ... --abr ID ... [--dry-run]    # reload single tournaments
 market-research import-decks FILE --cobra ID [--origin LABEL] [--check]   # load decklists from a file
 market-research report                                     # print the latest quality report
+market-research logs pull [--out DIR] [--since DAY] [--until DAY] [--command NAME] [--latest N] [--force]
 market-research fixtures refresh --cobra ID | --abr ID [--out DIR]   # manual only
 ```
 
@@ -262,6 +265,7 @@ An empty value means the default; a number that doesn't parse stops the command 
 | `import-decks FILE --cobra ID` | Loads a tournament's decklists from a file into `import/cobra/<id>.json` (see [Importing decklists](#importing-decklists)), then normalizes and publishes once. | Cobra (the tournament's export, once) | the import record, canonical tables | yes, once (not with `--check`) | yes |
 | `backfill --plan` | Makes only the listing requests and prints requests and estimated duration per host and phase. | listings only | nothing but its log | no | yes |
 | `report` | Prints the latest published `quality/report.json`. | none | nothing | no | no |
+| `logs pull` | Downloads run logs (`logs/…jsonl.gz` in the canonical bucket) into `--out`, unzipped, for reading or the [log viewer](#log-viewer). | R2 only | files in `--out` only | no | no |
 | `fixtures refresh` | Fetches one live tournament, anonymises it with canaries and writes fixture files for review. | the chosen host | files in `--out` only | no | no |
 
 Options:
@@ -281,6 +285,11 @@ Options:
 | `--origin LABEL` | `import-decks` | Where the file came from, kept with the decks and in `source_ref` (`import:<label>:…`). `a-z`, `0-9`, `_`, `-`, at most 32 characters; default `organiser`. |
 | `--check` | `import-decks` | Match and report only: writes no record and publishes nothing. |
 | `--cobra ID` / `--abr ID` | `fixtures refresh` | The tournament to capture; give exactly one. |
+| `--out DIR` | `logs pull` | Where the logs go (default `data/logs`, which git ignores). Each one is written to `DIR/<day>/<start>-<command>.jsonl`. |
+| `--since DAY` / `--until DAY` | `logs pull` | Only runs started on or after / on or before this UTC day (`YYYY-MM-DD`, both ends included). Not a date: exits `1`. |
+| `--command NAME` | `logs pull` | Only runs of this command (`run-all`, `backfill`, `backfill-plan`, `backfill-reload`, `ingest`, `normalize`, `compute`, `import-decks`, `import-decks-check`). |
+| `--latest N` | `logs pull` | Only the newest N runs left after the other filters (N ≥ 1). |
+| `--force` | `logs pull` | Download every chosen log again, even unchanged ones. |
 | `--out DIR` | `fixtures refresh` | Output directory (default `tests/fixtures/refresh`). |
 | `--fixtures DIR` (hidden) | `ingest`, `normalize`, `run-all`, `backfill`, `report`, `import-decks` | Serve every HTTP request from a recorded fixture directory. Development and tests only. |
 | `--now ISO-TIME` (hidden) | `ingest`, `normalize`, `compute`, `run-all`, `backfill`, `import-decks` | Pin the clock, e.g. `2026-09-27T04:00:00Z`. Development and tests only. |
@@ -289,7 +298,8 @@ Exit codes: `0` success, `2` partial (a host tripped its circuit breaker, publis
 `1` failure (nothing published; the previous manifest stays live). `report` exits `1` when nothing
 has been published yet. `import-decks` exits `1`, writing nothing, when the file can't be read, the
 tournament, its players or the card catalog aren't stored, Cobra's export can't be fetched, or no
-deck in the file matched.
+deck in the file matched. `logs pull` exits `0` when every chosen log was downloaded or was already
+up to date, and `1` when any one failed (the others are still written) or a date is not valid.
 
 ### Importing decklists
 
@@ -323,6 +333,44 @@ Logs are JSON lines on stdout. The first line (`run_log`) names the R2 key the l
 (requests per host, 304s, new records, decks added, slices published, duration). See
 [operations.md](../docs/market-research/operations.md#run-logs).
 
+### Run logs on your machine
+
+`logs pull` reads the same R2 settings as every other command (or `MR_LOCAL_STORE`) and only reads
+from the store. It lists `logs/` in the canonical bucket and writes each chosen log, unzipped, to
+`--out`. It also keeps `--out/.etags.json` with the ETag of every log it copied, so the next pull
+fetches only new logs and logs replaced since (a backfill uploads its log again after every phase);
+delete that file, or pass `--force`, to fetch everything again. Keys under `logs/` that are not run
+logs are never written. A log that can't be fetched, isn't valid gzip or unzips to more than 512 MB
+is reported as `failed <key>: <reason>` and skipped; the rest are still written. Output: one
+`downloaded <path>` line per log, then `N downloaded, N unchanged, N failed -> <out>`.
+
+```sh
+cd market-research
+uv run market-research logs pull                              # every log, into data/logs
+uv run market-research logs pull --since 2026-10-01 --command run-all
+uv run market-research logs pull --latest 1 --command backfill
+```
+
+#### Log viewer
+
+[log-viewer/index.html](log-viewer/index.html) is a page for looking into run logs. Open it in a
+browser straight from disk (no server, no build); it is not part of the site. Use **Open folder**
+on the folder `logs pull` wrote, **Open files** on some `.jsonl`, `.jsonl.gz` or saved
+`docker logs` files, or drop files or folders on it. Files are read in the browser only.
+
+- **All runs**: one row per run (start, command, duration, exit code, requests per host, new records,
+  decks, slices, warnings, errors, tripped hosts) and a chart of run durations coloured by exit code.
+- **One run**: the `run_summary` figures, requests, 304s and retry statuses per host, the longest
+  pauses between two lines, a timeline of lines per level (backfill phases marked; drag across it
+  to zoom in to a time window), every event with its count (click to filter), and the lines.
+  A run without `run_summary` crashed or is still going.
+- **Lines**: toggle levels (double-click one to show only it), search with words, `key=value`
+  (dotted keys reach into objects, e.g. `requests.abr=`), `-word` to exclude, `"quoted text"`.
+  Click a line for its full JSON; ↑/↓ move, Esc closes.
+
+The page is classic scripts: `parse.js` (reading and summarising logs, no DOM; tested by
+`node --test market-research/tests/ui/log-viewer.test.mjs`), `app.js` (the page) and `style.css`.
+
 ### Through Docker
 
 In production every command runs in the image, with the same arguments after the image name:
@@ -335,6 +383,8 @@ docker run --rm --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-pr
 In Git Bash on Windows, prefix it with `MSYS_NO_PATHCONV=1`, or Git Bash rewrites `/tmp` into a
 Windows path and Docker refuses it. For a long backfill, run it detached with a name
 (`docker run -d --name mr-backfill …`) instead of `--rm`, and follow it with `docker logs -f mr-backfill`.
+To run `logs pull` in the image, mount a folder for it and pass `--out` inside it, e.g.
+`-v "$PWD/data/logs:/logs" … logs pull --out /logs`.
 
 ## Running it
 

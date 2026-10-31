@@ -151,6 +151,11 @@ logs `log_upload_failed` and does not change the exit code. `report` is read-onl
 Logs are not deleted automatically (there is no lifecycle rule on `mr-canonical`); a daily run's log
 is small, a full backfill's a few MB.
 
+To read them, `market-research logs pull` copies them, unzipped, to `data/logs/<day>/` (only new or
+changed ones on later pulls), and the [log viewer](../../market-research/log-viewer/index.html) opens
+that folder: run overview, per-host requests and retries, a timeline, event counts and a searchable
+line list. See the [README](../../market-research/README.md#run-logs-on-your-machine).
+
 ## Reading the quality report
 
 `docker run … market-research:<tag> report` prints the latest published `quality/report.json` (the
