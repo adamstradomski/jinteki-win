@@ -153,3 +153,16 @@ def test_run_log_is_uploaded_to_canonical_store(cli_run, monkeypatch):
     monkeypatch.setenv("MR_LOCAL_STORE", str(store))
     CliRunner().invoke(app, ["report"])
     assert len(list(store.rglob("*.jsonl.gz"))) == 1  # read-only commands keep no log
+
+
+def test_endpoint_report_comes_before_the_summary_and_counts_every_request(cli_run):
+    _, output = cli_run
+    lines = [json.loads(line) for line in output.splitlines() if line.startswith("{")]
+    events = [x["event"] for x in lines]
+    assert events.count("http_endpoint_report") == 1
+    assert events[-2:] == ["http_endpoint_report", "run_summary"]
+    report, summary = lines[-2]["endpoints"], lines[-1]
+    requests = sum(summary["requests"].values())
+    assert sum(r["calls"] for r in report) == requests
+    assert events.count("http_request") == requests  # one debug line per request
+    assert all(r["min_ms"] <= r["avg_ms"] <= r["max_ms"] for r in report)

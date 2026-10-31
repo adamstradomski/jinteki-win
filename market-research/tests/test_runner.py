@@ -7,7 +7,8 @@ from datetime import UTC, date, datetime, timedelta
 import pytest
 
 from market_research.frontier import PRIVATE_DECK_BONUS, SIGNAL_BONUS, Frontier, event_priority
-from market_research.runner import format_plan, parse_now, phase_of, tier_of_priority
+from market_research.http import EndpointStats
+from market_research.runner import RunResult, format_plan, parse_now, phase_of, tier_of_priority
 
 TODAY = date(2026, 9, 27)
 
@@ -91,3 +92,26 @@ def test_plan_text():
         "phase 3: ~0m 00s (slowest host: abr)",
         "total: ~1h 03m",
     ]
+
+
+def _stats(*seconds: float) -> EndpointStats:
+    s = EndpointStats()
+    for x in seconds:
+        s.add(x, error=False)
+    return s
+
+
+def test_endpoint_report_puts_the_most_time_spent_first():
+    res = RunResult(
+        endpoints={"a/fast": _stats(0.1, 0.1, 0.1), "b/slow": _stats(2.0), "c/mid": _stats(0.5, 0.5)}
+    )
+    assert [r["endpoint"] for r in res.endpoint_report()] == ["b/slow", "c/mid", "a/fast"]
+
+
+def test_endpoint_report_breaks_ties_by_name():
+    res = RunResult(endpoints={"b": _stats(1.0), "a": _stats(1.0)})
+    assert [r["endpoint"] for r in res.endpoint_report()] == ["a", "b"]
+
+
+def test_endpoint_report_of_a_run_without_requests_is_empty():
+    assert RunResult().endpoint_report() == []

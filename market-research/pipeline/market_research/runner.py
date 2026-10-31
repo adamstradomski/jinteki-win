@@ -18,7 +18,7 @@ from market_research import logs
 from market_research.clock import Clock
 from market_research.config import Settings
 from market_research.frontier import TIER_WEIGHT, Item, base_priority
-from market_research.http import HttpError, PoliteHttp
+from market_research.http import EndpointStats, HttpError, PoliteHttp
 from market_research.imports import DeckImportError, build_import, import_key, load_catalog, read_rows
 from market_research.ingest import Ingestor, ReloadNotFound
 from market_research.normalize import normalize
@@ -68,6 +68,7 @@ class RunResult:
     decks_added: int = 0
     slices_published: int = 0
     phases_published: list[int] = field(default_factory=list)
+    endpoints: dict[str, EndpointStats] = field(default_factory=dict)
     started: float = field(default_factory=time.monotonic)
 
     def absorb_http(self, http: PoliteHttp) -> None:
@@ -76,6 +77,13 @@ class RunResult:
             self.not_modified[g] = self.not_modified.get(g, 0) + s.not_modified
             if s.tripped and g not in self.tripped:
                 self.tripped.append(g)
+        for ep, st in http.endpoint_stats().items():
+            self.endpoints.setdefault(ep, EndpointStats()).merge(st)
+
+    def endpoint_report(self) -> list[dict[str, object]]:
+        """Calls and request times per endpoint, the endpoint with the most time spent first."""
+        ranked = sorted(self.endpoints.items(), key=lambda kv: (-kv[1].total_s, kv[0]))
+        return [st.report(ep) for ep, st in ranked]
 
     def summary(self) -> dict[str, Any]:
         return {
