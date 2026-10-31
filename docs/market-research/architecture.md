@@ -93,6 +93,91 @@ yesterday and today, then whatever the frontier says is due, highest priority fi
 host's budget (400) is spent. If a host trips its breaker the run still normalizes and publishes and
 exits with code 2.
 
+A `run-all`, request by request. The three hosts run at the same time, one thread each, so the
+three ingest blocks overlap; the order inside each is the order of the frontier (priority first).
+Every request is one `http_request` log line, and every source record written is a `put` to
+`mr-source`.
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant R as Runner (run-all)
+  participant C as R2 mr-canonical
+  participant S as R2 mr-source
+  participant ABR as alwaysberunning.net
+  participant CO as tournaments.nullsignal.games
+  participant N2 as netrunnerdb.com
+  participant N3 as api.netrunnerdb.com
+  participant P as R2 mr-published
+
+  R->>C: get state/frontier.parquet, state/known_5xx.json,<br/>state/cobra_abr_codes.json, state/ingest_quality.json
+  Note over R: seed: the list, index and catalog items every run needs
+  R->>C: get state/robots/{host}.json (fetched again after 24 h)
+  opt robots.txt cache expired
+    R->>ABR: GET /robots.txt (likewise on the other three hosts)
+  end
+
+  par AlwaysBeRunning (2 s apart)
+    R->>ABR: GET /api/tournaments?concluded=1&approved=1&desc=1&start={today-60d}
+    opt sweep due (weekly)
+      R->>ABR: GET /api/tournaments?…&start={today-365d}&end={today-60d}
+    end
+    opt full list due (monthly)
+      loop pages of 200, until a short page
+        R->>ABR: GET /api/tournaments/results?limit=200&offset={n}
+      end
+    end
+    R->>S: put abr/tournament/{id}.json (new or changed events)
+    loop every due abr:entries:{id}
+      R->>ABR: GET /api/entries?id={id}
+      R->>S: put abr/entries/{id}.json
+    end
+  and Cobra (2 s apart)
+    R->>CO: GET /api/v1/public/{formats | tournament_types | deckbuilding_restrictions} (weekly)
+    loop index pages, newest first, until a known tournament
+      R->>CO: GET /api/v1/public/tournaments?page[number]={n}&page[size]={size}&sort=-id
+    end
+    R->>S: put cobra/tournament/{id}.json (index metadata)
+    loop every due cobra:tournament:{id}
+      R->>CO: GET /tournaments/{id}.json (NRTM results, If-None-Match)
+      R->>S: put cobra/tournament/{id}.json
+    end
+    loop every due cobra:settings:{id} (decks not public yet)
+      R->>CO: GET /api/v1/public/tournaments/{id} (If-None-Match)
+    end
+    loop every due cobra:deck:{id}:{player} (decks public, event over)
+      R->>CO: GET /tournaments/{id}/players/{player}/view_decks (HTML)
+      R->>S: put cobra/deck/{id}/{player}-{side}.json
+    end
+  and NetrunnerDB (1 s apart)
+    R->>N3: GET /api/v3/public/{card_sets | restrictions | formats | snapshots}?page[number]={n} (conditional)
+    opt new sets or ban lists, or first run
+      R->>N3: GET /api/v3/public/{cards | printings}?page[number]={n}
+    end
+    loop yesterday, today, and days around events with decklists
+      R->>N2: GET /api/2.0/public/decklists/by_date/{yyyy-mm-dd} (If-Modified-Since)
+      R->>S: put nrdb/decklists/by_date/{date}.json
+    end
+    loop every decklist not in a by_date file
+      R->>N2: GET /api/2.0/public/decklist/{id}
+    end
+    loop every private deck shared on ABR or Cobra
+      R->>N2: GET /api/2.0/public/deck/{uuid}
+    end
+  end
+  Note over R: each host stops at its budget (400), or when its breaker trips
+  R->>C: put state/frontier.parquet, state/known_5xx.json, links, quality<br/>(every 100 items or 5 min, and at the end)
+  R->>R: log http_endpoint_report
+
+  R->>C: get state/source_cache.parquet (normalize)
+  R->>S: list every source record, get only those whose ETag changed
+  R->>C: put state/source_cache.parquet, tables/{tournament, entry, game, deck, deck_card}.parquet
+  R->>C: get tables/… (compute)
+  R->>P: put v={version}/… (every slice, the catalog, quality/report.json)
+  R->>P: put manifest.json (last: the new version goes live)
+  R->>C: put logs/{date}/{start}-run-all.jsonl.gz
+```
+
 **The initial load** (`backfill`) runs without a per-run budget at the same per-host rates: Phase 0
 lists (ABR results in pages of 200, the Cobra index, the catalog, every NRDB by-day file in the
 window), then Phase 1 (last 3 months, all tiers), Phase 2 (older, Megacity+), Phase 3 (the rest),
