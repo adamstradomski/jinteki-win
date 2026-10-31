@@ -13,6 +13,8 @@ import random
 import re
 import threading
 import urllib.robotparser
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from email.utils import parsedate_to_datetime
@@ -53,7 +55,12 @@ class ResponseTooLarge(HttpError):
 
 
 class FetchFailed(HttpError):
-    """Retries were exhausted without tripping the breaker."""
+    """Retries were exhausted without tripping the breaker. `status` is the last response's status,
+    or None when the last attempt got no response (a transport error)."""
+
+    def __init__(self, message: str, status: int | None = None) -> None:
+        super().__init__(message)
+        self.status = status
 
 
 @dataclass
@@ -200,6 +207,7 @@ class PoliteHttp:
         self.robots_store = robots_store
         self.unlimited_budget = unlimited_budget
         self._hosts: dict[str, _HostState] = {g: _HostState() for g in set(HOST_GROUP.values())}
+        self._local = threading.local()  # per thread: one host group's worker
         self._client = httpx.Client(
             http2=False,
             follow_redirects=False,
@@ -228,6 +236,17 @@ class PoliteHttp:
                 for ep, s in state.endpoints.items():
                     out.setdefault(ep, EndpointStats()).merge(s)
         return dict(sorted(out.items()))
+
+    @contextmanager
+    def single_attempt(self) -> Iterator[None]:
+        """Requests made by this thread inside the block are tried once: no retry, no backoff, and a
+        failure doesn't count towards the circuit breaker. For URLs already known to fail."""
+        before = getattr(self._local, "single", False)
+        self._local.single = True
+        try:
+            yield
+        finally:
+            self._local.single = before
 
     def is_tripped(self, group: str) -> bool:
         return self._hosts[group].stats.tripped
@@ -286,6 +305,7 @@ class PoliteHttp:
     def _request_with_retries(
         self, url: str, headers: dict[str, str], group: str, state: _HostState
     ) -> HttpResult:
+        single = getattr(self._local, "single", False)
         attempt = 0
         while True:
             attempt += 1
@@ -308,13 +328,16 @@ class PoliteHttp:
                     "http_retryable_status", host_group=group, url=url, attempt=attempt, status=result.status
                 )
             state.stats.failures += 1
+            status = result.status if result is not None else None
+            if single:
+                raise FetchFailed(f"{group}: single attempt failed for {url}", status)
             state.stats.consecutive_failures += 1
             if state.stats.consecutive_failures >= self.settings.max_failures:
                 state.stats.tripped = True
                 log.error("circuit_breaker_tripped", host_group=group, url=url)
                 raise HostTripped(group)
             if attempt >= MAX_ATTEMPTS:
-                raise FetchFailed(f"{group}: retries exhausted for {url}")
+                raise FetchFailed(f"{group}: retries exhausted for {url}", status)
             backoff = min(self.settings.backoff_base_s * (2 ** (attempt - 1)), self.settings.backoff_cap_s)
             wait = min(retry_after, self.settings.backoff_cap_s) if retry_after is not None else backoff
             self.clock.sleep(wait)

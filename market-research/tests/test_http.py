@@ -3,6 +3,7 @@ from __future__ import annotations
 import io
 import json
 import random
+import threading
 
 import httpx
 import pytest
@@ -472,3 +473,70 @@ def test_endpoint_stats_merge():
     a.merge(b)
     a.merge(EndpointStats())  # an empty one changes nothing
     assert (a.calls, a.errors, a.min_s, a.max_s, round(a.total_s, 6)) == (3, 1, 0.1, 0.5, 0.8)
+
+
+# ----- single attempt (known 5xx) -----
+
+
+def test_single_attempt_makes_one_request_without_backoff(settings, clock, rng, mock):
+    route = mock.get(f"{ABR}/api/x").respond(500)
+    h = make(settings, clock, rng)
+    with h.single_attempt(), pytest.raises(FetchFailed, match="single attempt failed") as e:
+        h.get(f"{ABR}/api/x")
+    assert route.call_count == 1
+    assert e.value.status == 500
+
+
+def test_single_attempt_failure_does_not_move_the_breaker(settings, clock, rng, mock):
+    mock.get(f"{ABR}/api/x").respond(500)
+    h = make(settings, clock, rng)
+    with h.single_attempt(), pytest.raises(FetchFailed):
+        h.get(f"{ABR}/api/x")
+    assert h.stats()["abr"].consecutive_failures == 0
+
+
+def test_single_attempt_ends_with_its_block(settings, clock, rng, mock):
+    settings.max_failures = 99
+    route = mock.get(f"{ABR}/api/x").respond(500)
+    h = make(settings, clock, rng)
+    with h.single_attempt(), pytest.raises(FetchFailed):
+        h.get(f"{ABR}/api/x")
+    with pytest.raises(FetchFailed):
+        h.get(f"{ABR}/api/x")
+    assert route.call_count == 1 + 4
+
+
+def test_single_attempt_is_per_thread(settings, clock, rng, mock):
+    settings.max_failures = 99
+    route = mock.get(f"{ABR}/api/x").respond(500)
+    h = make(settings, clock, rng)
+    failed: list[int | None] = []
+
+    def other():
+        try:
+            h.get(f"{ABR}/api/x")
+        except FetchFailed as e:
+            failed.append(e.status)
+
+    with h.single_attempt():
+        t = threading.Thread(target=other)
+        t.start()
+        t.join()
+    assert failed == [500]
+    assert route.call_count == 4  # the other thread retried as usual
+
+
+def test_fetch_failed_keeps_the_last_status(settings, clock, rng, mock):
+    settings.max_failures = 99
+    mock.get(f"{ABR}/api/x").mock(side_effect=[httpx.Response(500)] * 3 + [httpx.Response(502)])
+    with pytest.raises(FetchFailed) as e:
+        make(settings, clock, rng).get(f"{ABR}/api/x")
+    assert e.value.status == 502
+
+
+def test_fetch_failed_after_transport_errors_has_no_status(settings, clock, rng, mock):
+    settings.max_failures = 99
+    mock.get(f"{ABR}/api/x").mock(side_effect=httpx.ConnectError("boom"))
+    with pytest.raises(FetchFailed) as e:
+        make(settings, clock, rng).get(f"{ABR}/api/x")
+    assert e.value.status is None

@@ -179,6 +179,18 @@ per endpoint, the one with the most time spent first:
 `errors` counts 5xx, 429, transport errors and responses over the size cap. To read a run's lines
 back: `zcat <log>.jsonl.gz | grep '"http_endpoint_report"'`.
 
+### Known 5xx failures
+
+An item whose fetch still answers 5xx after the usual retries (4 attempts, backing off 2, 4 and 8
+seconds) is added to `state/known_5xx.json` in `mr-canonical` (`known_5xx_added`). From then on it
+is tried **once** per run when the frontier says it is due: no retries, no backoff, and the failure
+does not count towards the host's circuit breaker (`known_5xx_still_failing`). The first run in which
+it gets any other answer (200, 304, 404 …) removes it (`known_5xx_removed`). A timeout or connection
+error leaves the list unchanged, and a 429 never adds an item. `backfill --cobra ID --abr ID` ignores
+the list and retries those tournaments in full. Each ingest ends with a `known_5xx` line giving the
+count and keys. The frontier still backs a failing item off (6 hours, doubling, at most 30 days) and
+freezes it after 8 failures; a frozen item stays on the list until a reload fetches it.
+
 ## Reading the quality report
 
 `docker run … market-research:<tag> report` prints the latest published `quality/report.json` (the
