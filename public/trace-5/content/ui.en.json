@@ -34,8 +34,7 @@
   "copyBlocked": "Copying is blocked in this browser",
   "newGame": "New game",
   "footerVersion": "Quiz version: {version}. Data as of {date}.",
-  "footerRemoval": "Are you in this quiz and want your entry corrected or removed?",
-  "footerRemovalLink": "Open an issue on GitHub",
+  "footerContact": "Found a mistake, or want your entry changed or removed? Message inermis on Discord.",
   "footerSupport": "If you like this quiz, you can",
   "footerSupportLink": "support the site on Ko-fi",
   "footerDisclaimer": "Fan project, not affiliated with Null Signal Games or Fantasy Flight Games."
