@@ -167,7 +167,6 @@ sequenceDiagram
   end
   Note over R: each host stops at its budget (400), or when its breaker trips
   R->>C: put state/frontier.parquet, state/known_5xx.json, links, quality<br/>(every 100 items or 5 min, and at the end)
-  R->>R: log http_endpoint_report
 
   R->>C: get state/source_cache.parquet (normalize)
   R->>S: list every source record, get only those whose ETag changed
@@ -175,6 +174,7 @@ sequenceDiagram
   R->>C: get tables/… (compute)
   R->>P: put v={version}/… (every slice, the catalog, quality/report.json)
   R->>P: put manifest.json (last: the new version goes live)
+  R->>R: log http_endpoint_report, run_summary
   R->>C: put logs/{date}/{start}-run-all.jsonl.gz
 ```
 

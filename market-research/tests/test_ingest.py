@@ -561,3 +561,10 @@ def test_reload_retries_a_listed_tournament_in_full(tmp_path, clock):
     _serve_cobra_show(env, 4990)
     _reloader(env).reload(cobra_ids=[4990])
     assert _calls_to(env, NRTM_4990) == 4
+
+
+def test_failing_robots_txt_lists_no_item(tmp_path, clock):
+    env = make_env(tmp_path, clock)
+    env.routes.override("https://tournaments.nullsignal.games/robots.txt", httpx.Response(503))
+    ing, _ = run(env)
+    assert ing.known_5xx == {}  # no item's own URL was ever requested

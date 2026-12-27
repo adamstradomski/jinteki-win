@@ -56,7 +56,8 @@ class ResponseTooLarge(HttpError):
 
 class FetchFailed(HttpError):
     """Retries were exhausted without tripping the breaker. `status` is the last response's status,
-    or None when the last attempt got no response (a transport error)."""
+    or None when the last attempt got no response (a transport error) or the host's robots.txt could
+    not be fetched, so the URL itself was never requested."""
 
     def __init__(self, message: str, status: int | None = None) -> None:
         super().__init__(message)
@@ -240,7 +241,9 @@ class PoliteHttp:
     @contextmanager
     def single_attempt(self) -> Iterator[None]:
         """Requests made by this thread inside the block are tried once: no retry, no backoff, and a
-        failure doesn't count towards the circuit breaker. For URLs already known to fail."""
+        failure doesn't count towards the circuit breaker. For URLs already known to fail. A 429 is
+        about the host, not the URL, so it still counts; Retry-After delays the host's next request.
+        robots.txt is fetched as usual."""
         before = getattr(self._local, "single", False)
         self._local.single = True
         try:
@@ -286,8 +289,9 @@ class PoliteHttp:
         self, url: str, headers: dict[str, str], group: str, state: _HostState
     ) -> HttpResult:
         current = url
+        single = getattr(self._local, "single", False)
         for _ in range(MAX_REDIRECTS + 1):
-            result = self._request_with_retries(current, headers, group, state)
+            result = self._request_with_retries(current, headers, group, state, single=single)
             if result.status in (301, 302, 303, 307, 308):
                 location = result.headers.get("location")
                 if not location:
@@ -303,9 +307,8 @@ class PoliteHttp:
         raise RequestRefused("too many redirects")
 
     def _request_with_retries(
-        self, url: str, headers: dict[str, str], group: str, state: _HostState
+        self, url: str, headers: dict[str, str], group: str, state: _HostState, *, single: bool = False
     ) -> HttpResult:
-        single = getattr(self._local, "single", False)
         attempt = 0
         while True:
             attempt += 1
@@ -329,13 +332,18 @@ class PoliteHttp:
                 )
             state.stats.failures += 1
             status = result.status if result is not None else None
-            if single:
+            if single and retry_after is not None:
+                pause = min(retry_after, self.settings.backoff_cap_s)
+                state.next_at = max(state.next_at, self.clock.monotonic() + pause)
+            if single and status != 429:
                 raise FetchFailed(f"{group}: single attempt failed for {url}", status)
             state.stats.consecutive_failures += 1
             if state.stats.consecutive_failures >= self.settings.max_failures:
                 state.stats.tripped = True
                 log.error("circuit_breaker_tripped", host_group=group, url=url)
                 raise HostTripped(group)
+            if single:
+                raise FetchFailed(f"{group}: single attempt failed for {url}", status)
             if attempt >= MAX_ATTEMPTS:
                 raise FetchFailed(f"{group}: retries exhausted for {url}", status)
             backoff = min(self.settings.backoff_base_s * (2 ** (attempt - 1)), self.settings.backoff_cap_s)
@@ -473,7 +481,10 @@ class PoliteHttp:
 
     def _fetch_robots(self, host: str, group: str, state: _HostState) -> str:
         url = f"https://{host}/robots.txt"
-        result = self._request_with_retries(url, {"Accept": "text/plain"}, group, state)
+        try:
+            result = self._request_with_retries(url, {"Accept": "text/plain"}, group, state)
+        except FetchFailed as e:
+            raise FetchFailed(str(e)) from e  # no status: it isn't the answer of the URL asked for
         if result.status == 200:
             text = result.body.decode("utf-8", "replace")
         elif 400 <= result.status < 500:

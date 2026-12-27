@@ -167,8 +167,8 @@ before it is not included. `status` is `null` and `error` names the exception wh
 replaced (`tournaments.nullsignal.games/tournaments/{id}.json`,
 `netrunnerdb.com/api/2.0/public/decklists/by_date/{date}`).
 
-Every command that makes requests logs `http_endpoint_report` right before `run_summary`, one entry
-per endpoint, the one with the most time spent first:
+Every command that makes requests logs `http_endpoint_report` right before `run_summary`
+(`backfill --plan` logs neither), one entry per endpoint, the one with the most time spent first:
 
 ```json
 {"event": "http_endpoint_report", "command": "run-all", "endpoints": [
@@ -186,7 +186,9 @@ seconds) is added to `state/known_5xx.json` in `mr-canonical` (`known_5xx_added`
 is tried **once** per run when the frontier says it is due: no retries, no backoff, and the failure
 does not count towards the host's circuit breaker (`known_5xx_still_failing`). The first run in which
 it gets any other answer (200, 304, 404 …) removes it (`known_5xx_removed`). A timeout or connection
-error leaves the list unchanged, and a 429 never adds an item. `backfill --cobra ID --abr ID` ignores
+error leaves the list unchanged, and so does a 429, which still counts towards the breaker; a
+`Retry-After` delays the host's next request. A failing `robots.txt` is retried as usual and never
+adds an item. `backfill --cobra ID --abr ID` ignores
 the list and retries those tournaments in full. Each ingest ends with a `known_5xx` line giving the
 count and keys. The frontier still backs a failing item off (6 hours, doubling, at most 30 days) and
 freezes it after 8 failures; a frozen item stays on the list until a reload fetches it.

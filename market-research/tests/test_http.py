@@ -540,3 +540,36 @@ def test_fetch_failed_after_transport_errors_has_no_status(settings, clock, rng,
     with pytest.raises(FetchFailed) as e:
         make(settings, clock, rng).get(f"{ABR}/api/x")
     assert e.value.status is None
+
+
+def test_single_attempt_honours_retry_after(settings, clock, rng, mock):
+    mock.get(f"{ABR}/api/x").respond(503, headers={"Retry-After": "120"})
+    mock.get(f"{ABR}/api/y").respond(200, json={})
+    h = make(settings, clock, rng)
+    with h.single_attempt(), pytest.raises(FetchFailed):
+        h.get(f"{ABR}/api/x")
+    h.get(f"{ABR}/api/y")  # the next request to the host waits as long as it was asked to
+    assert max(clock.sleeps) == pytest.approx(120)
+
+
+def test_single_attempt_429_moves_the_breaker(settings, clock, rng, mock):
+    route = mock.get(f"{ABR}/api/x").respond(429)
+    h = make(settings, clock, rng)
+    with h.single_attempt():
+        for _ in range(settings.max_failures - 1):
+            with pytest.raises(FetchFailed):
+                h.get(f"{ABR}/api/x")
+        with pytest.raises(HostTripped):  # the host is limiting us: not the URL's known failure
+            h.get(f"{ABR}/api/x")
+    assert route.call_count == settings.max_failures
+
+
+def test_failing_robots_txt_is_retried_and_is_not_the_urls_own_failure(settings, clock, rng):
+    with respx.mock(assert_all_called=False) as m:
+        robots = m.get(f"{ABR}/robots.txt").respond(503)
+        url = m.get(f"{ABR}/api/x").respond(200, json={})
+        h = make(settings, clock, rng)
+        with h.single_attempt(), pytest.raises(FetchFailed) as e:
+            h.get(f"{ABR}/api/x")
+    assert (robots.call_count, url.call_count) == (4, 0)
+    assert e.value.status is None
