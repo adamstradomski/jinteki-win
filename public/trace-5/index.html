@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://static.cloudflareinsights.com; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src 'self' https://data.jinteki.win/trace-5/ https://cloudflareinsights.com; img-src 'self' data:; base-uri 'none'; form-action 'none'; object-src 'none'">
+<title>Trace 5 · jinteki.win</title>
+<meta name="description" content="A quiz about Polish Netrunner players: guess the player from up to five facts. The fewer facts you need, the more points you score.">
+<link rel="stylesheet" href="../shared/jw/tokens.css">
+<link rel="stylesheet" href="../shared/jw/bundle.css">
+<link rel="stylesheet" href="style.css">
+<script src="../shared/jw/bundle.js"></script>
+<script src="theme-init.js"></script>
+<script type="module" src="app.js"></script>
+</head>
+<!-- The texts of [data-i18n] elements are the English ones from content/ui.en.json; app.js replaces them. -->
+<body class="jw-page">
+<div class="jw-wrap t5-wrap">
+  <header class="t5-header">
+    <div class="t5-topline">
+      <div class="kicker"><a href="../">jinteki.win</a> / trace-5</div>
+      <div class="jw-controls"><div id="language-switcher"></div><div id="theme-switcher"></div><div id="mode-toggle"></div></div>
+    </div>
+    <h1 class="jw-title">Trace 5</h1>
+    <p class="lede" data-i18n="tagline">Track down a player from the Polish Netrunner scene</p>
+  </header>
+
+  <noscript><p class="t5-error">This quiz needs JavaScript. / Ten quiz wymaga JavaScriptu.</p></noscript>
+  <!-- Both languages until content/ui.*.json is loaded, in case that is what fails. -->
+  <div id="load-error" class="t5-error" role="alert" hidden>
+    <p data-i18n="loadError">Could not load the quiz. Check your connection and try again. / Nie udało się wczytać quizu. Sprawdź połączenie i spróbuj ponownie.</p>
+    <button type="button" class="btn secondary" id="retry" data-i18n="retry">Try again / Spróbuj ponownie</button>
+  </div>
+
+  <main id="game" hidden>
+    <div class="t5-tally">
+      <div class="stat"><span class="num" id="position"></span><span class="label" data-i18n="progressLabel">player</span></div>
+      <div class="stat"><span class="num" id="score"></span><span class="label" data-i18n="scoreLabel">points</span></div>
+      <div class="meter-track"><div class="meter-fill" id="progress"></div></div>
+    </div>
+
+    <div class="t5-play" id="play">
+      <section class="panel" aria-labelledby="facts-title">
+        <div class="panel-header"><h2 id="facts-title" data-i18n="factsTitle">Facts</h2></div>
+        <div class="panel-body"><ol class="t5-facts" id="facts"></ol></div>
+      </section>
+
+      <section class="panel" aria-labelledby="guess-title">
+        <div class="panel-header"><h2 id="guess-title" data-i18n="guessTitle">Who is it?</h2></div>
+        <div class="panel-body">
+          <form id="ask" class="t5-ask" autocomplete="off">
+            <label class="field" for="guess" data-i18n="guessLabel">Nickname</label>
+            <div class="t5-row">
+              <input class="input" id="guess" type="text" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go">
+              <button class="btn" data-i18n="guessButton">Guess</button>
+            </div>
+            <p class="t5-message" id="message" role="status"></p>
+            <button type="button" class="btn secondary" id="skip"></button>
+            <div class="t5-names" id="names" role="group"></div>
+          </form>
+          <div aria-live="polite">
+            <div class="t5-answer" id="answer" hidden>
+              <p id="verdict"></p>
+              <div class="t5-nick" id="nick"></div>
+              <button type="button" class="btn" id="next"></button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <section class="panel" id="result" aria-labelledby="result-title" hidden>
+      <div class="panel-header"><h2 id="result-title" data-i18n="resultTitle">Result</h2></div>
+      <div class="panel-body">
+        <div class="t5-total" id="result-total"></div>
+        <p class="t5-summary" id="result-summary"></p>
+        <button type="button" class="btn" id="copy"></button>
+        <ul class="t5-results" id="result-list"></ul>
+      </div>
+    </section>
+
+    <button type="button" class="btn secondary t5-new" id="new-game" data-i18n="newGame">New game</button>
+  </main>
+
+  <footer class="jw-footer t5-footer">
+    <p id="version"></p>
+    <p><span data-i18n="footerRemoval">Are you in this quiz and want your entry corrected or removed?</span>
+      <a href="https://github.com/adamstradomski/jinteki-analyzer/issues/new?title=Trace%205%3A%20" target="_blank" rel="noopener" data-i18n="footerRemovalLink">Open an issue on GitHub</a>.</p>
+    <p><span data-i18n="footerSupport">If you like this quiz, you can</span>
+      <a href="https://ko-fi.com/inermis2020" target="_blank" rel="noopener" data-i18n="footerSupportLink">support the site on Ko-fi</a>.</p>
+    <p data-i18n="footerDisclaimer">Fan project, not affiliated with Null Signal Games or Fantasy Flight Games.</p>
+  </footer>
+</div>
+</body>
+</html>
