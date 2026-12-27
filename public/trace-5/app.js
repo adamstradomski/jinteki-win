@@ -180,10 +180,9 @@ function drawResult() {
   $('result-list').replaceChildren(...game.queue.map((nick, i) => {
     const li = el('li');
     const pips = el('span', 't5-pips');
-    pips.setAttribute('role', 'img');
-    pips.setAttribute('aria-label', t('points', { n: game.points[i] }));
+    pips.setAttribute('aria-hidden', 'true'); // the text next to it says the same
     for (let k = 1; k <= FACTS; k++) pips.append(el('i', k <= game.points[i] ? 'on' : ''));
-    li.append(el('b', '', nick), pips);
+    li.append(el('b', '', nick), pips, el('span', 't5-got', t('points', { n: game.points[i] })));
     return li;
   }));
 }

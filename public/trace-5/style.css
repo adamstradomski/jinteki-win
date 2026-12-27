@@ -64,6 +64,7 @@ body { margin: 0; background: var(--bg); }
 .t5-pips { display: flex; gap: 3px; }
 .t5-pips i { width: 14px; height: 10px; border: 1px solid var(--accent-dim); box-sizing: border-box; }
 .t5-pips .on { background: var(--accent); border-color: var(--accent); }
+.t5-got { min-width: 9ch; text-align: right; font-family: var(--font-mono); font-size: 13px; white-space: nowrap; }
 
 .t5-new { margin-top: var(--space-4); min-height: 40px; }
 .t5-footer { margin-top: var(--space-5); }
