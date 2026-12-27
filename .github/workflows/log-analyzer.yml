@@ -1,19 +1,19 @@
-name: trace
+name: log-analyzer
 
-# Golden tests for Trace's log parser (public/trace/parser.js). No browser, no deploy.
+# Golden tests for the Log Analyzer's parser (public/log-analyzer/parser.js). No browser, no deploy.
 on:
   push:
     paths:
-      - "public/trace/**"
-      - "test/trace/**"
+      - "public/log-analyzer/**"
+      - "test/log-analyzer/**"
       - "test/*.log"
-      - ".github/workflows/trace.yml"
+      - ".github/workflows/log-analyzer.yml"
   pull_request:
     paths:
-      - "public/trace/**"
-      - "test/trace/**"
+      - "public/log-analyzer/**"
+      - "test/log-analyzer/**"
       - "test/*.log"
-      - ".github/workflows/trace.yml"
+      - ".github/workflows/log-analyzer.yml"
 
 permissions:
   contents: read
@@ -27,4 +27,4 @@ jobs:
         with:
           node-version: "22"
       - name: Parser golden tests
-        run: node --test test/trace/*.test.mjs
+        run: node --test test/log-analyzer/*.test.mjs

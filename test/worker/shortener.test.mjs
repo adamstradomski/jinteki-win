@@ -116,7 +116,7 @@ test('resolves a short link with security headers and 404s unknown ones', async 
   const { url } = await (await shorten(env, gz(realLog))).json();
   const hit = await worker.fetch(new Request(url), env, ctx);
   assert.equal(hit.status, 302);
-  assert.match(hit.headers.get('Location'), /^https:\/\/jinteki\.win\/trace\/#log=gz\./);
+  assert.match(hit.headers.get('Location'), /^https:\/\/jinteki\.win\/log-analyzer\/#log=gz\./);
   assert.equal(hit.headers.get('X-Frame-Options'), 'DENY');
   const miss = await worker.fetch(new Request(`${ORIGIN}/s/AAAAAAAA`), env, ctx);
   assert.equal(miss.status, 404);
@@ -131,8 +131,8 @@ function pronounsIn(file, pattern) {
 }
 
 test('accepts exactly the turn-start pronouns the page parser knows', async () => {
-  // validate.js must accept exactly the logs public/trace/parser.js can read.
-  const parser = pronounsIn('../../public/trace/parser.js', /const PRONOUN = '\(\?:([a-z|]+)\)'/);
+  // validate.js must accept exactly the logs public/log-analyzer/parser.js can read.
+  const parser = pronounsIn('../../public/log-analyzer/parser.js', /const PRONOUN = '\(\?:([a-z|]+)\)'/);
   const validator = pronounsIn('../../src/validate.js', /const LOG_MARKER = \/started \(\?:([a-z|]+)\) turn /);
   assert.deepEqual(validator, parser);
   assert.ok(parser.length >= 12);

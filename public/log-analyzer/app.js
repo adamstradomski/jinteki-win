@@ -1,5 +1,5 @@
-// Trace: renders the stats, charts and tables for a pasted jinteki.net game log.
-// The parsing itself lives in parser.js (globalThis.TraceParser), loaded just before this.
+// Log Analyzer: renders the stats, charts and tables for a pasted jinteki.net game log.
+// The parsing itself lives in parser.js (globalThis.LogParser), loaded just before this.
 // Loaded as a classic script at the end of index.html (the page's CSP forbids inline scripts).
 
 // Series colours come from the current theme (design system tokens), so they are
@@ -28,7 +28,7 @@ function getChartColors(data){
   });
 }
 
-const { parseLog, evaluateAchievements } = TraceParser;
+const { parseLog, evaluateAchievements } = LogParser;
 
 // ---- UI wiring ----
 const logInput = document.getElementById('logInput');
@@ -810,7 +810,7 @@ function warnAgainstBookmarkletClick(e){
 }
 document.getElementById('bookmarkletBtn').addEventListener('click', warnAgainstBookmarkletClick);
 
-// The bookmarklet's href hardcodes https://jinteki.win/trace/ as its target. When
+// The bookmarklet's href hardcodes https://jinteki.win/log-analyzer/ as its target. When
 // the page is served from somewhere else over http(s) — e.g. the test Worker
 // on workers.dev — point it at that origin instead, so a bookmark dragged
 // from the test site opens games in the test site rather than production.
@@ -818,8 +818,8 @@ document.getElementById('bookmarkletBtn').addEventListener('click', warnAgainstB
 (function retargetBookmarklet(){
   if (!/^https?:$/.test(location.protocol) || location.hostname === 'jinteki.win') return;
   const btn = document.getElementById('bookmarkletBtn');
-  const prod = encodeURIComponent('"https://jinteki.win/trace/#log="');
-  const here = encodeURIComponent('"' + location.origin + '/trace/#log="');
+  const prod = encodeURIComponent('"https://jinteki.win/log-analyzer/#log="');
+  const here = encodeURIComponent('"' + location.origin + '/log-analyzer/#log="');
   btn.setAttribute('href', btn.getAttribute('href').replace(prod, here));
 })();
 
@@ -839,12 +839,12 @@ document.getElementById('parseBtn').addEventListener('click', runParse);
 // tag rather than fetch() so it also works when the page is opened as a local file.
 let examplesPromise = null;
 function loadExamples(){
-  if (globalThis.TRACE_EXAMPLES) return Promise.resolve(globalThis.TRACE_EXAMPLES);
+  if (globalThis.LOG_EXAMPLES) return Promise.resolve(globalThis.LOG_EXAMPLES);
   if (!examplesPromise){
     examplesPromise = new Promise((resolve, reject) => {
       const script = document.createElement('script');
       script.src = 'examples.js';
-      script.addEventListener('load', () => resolve(globalThis.TRACE_EXAMPLES));
+      script.addEventListener('load', () => resolve(globalThis.LOG_EXAMPLES));
       script.addEventListener('error', () => {
         examplesPromise = null;
         script.remove();
@@ -885,7 +885,7 @@ document.getElementById('clearBtn').addEventListener('click', () => {
 // copy of the page happens to be running from (e.g. a local file or a dev
 // server) — otherwise a link built while testing locally would be useless
 // to anyone else.
-const HOSTED_SITE_URL = 'https://jinteki.win/trace/';
+const HOSTED_SITE_URL = 'https://jinteki.win/log-analyzer/';
 
 function bytesToBase64Url(bytes){
   let binary = '';

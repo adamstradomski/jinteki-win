@@ -1,11 +1,11 @@
-// Loads Trace's classic scripts (public/trace/parser.js, examples.js) the way a <script> tag would,
+// Loads the Log Analyzer's classic scripts (public/log-analyzer/parser.js, examples.js) the way a <script> tag would,
 // in a fresh context. Objects they return belong to that context, so compare them after plain()
 // (a JSON round trip): deepStrictEqual also compares prototypes, which differ between contexts.
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 
-const PARSER = new URL('../../public/trace/parser.js', import.meta.url);
+const PARSER = new URL('../../public/log-analyzer/parser.js', import.meta.url);
 
 // Browser globals parser.js must never touch. Each one is a getter that
 // records the access (and then fails), so a stray reference is reported
@@ -27,9 +27,9 @@ export function loadClassicScript(file, touched = []){
   return context;
 }
 
-// globalThis.TraceParser from a fresh copy of parser.js.
+// globalThis.LogParser from a fresh copy of parser.js.
 export function loadParser(touched = []){
-  return loadClassicScript(PARSER, touched).TraceParser;
+  return loadClassicScript(PARSER, touched).LogParser;
 }
 
 export const plain = (value) => JSON.parse(JSON.stringify(value));

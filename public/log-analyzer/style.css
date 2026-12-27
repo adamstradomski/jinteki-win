@@ -1,5 +1,5 @@
-/* Trace page styles. The design system (tokens, fonts, .panel, .btn, .badge …) comes from
-   ../shared/jw/bundle.css; this file only adds what Trace needs. */
+/* Log Analyzer page styles. The design system (tokens, fonts, .panel, .btn, .badge …) comes from
+   ../shared/jw/bundle.css; this file only adds what the Log Analyzer needs. */
 
 /* The hidden attribute always wins over layout rules like .row { display: flex }. */
 [hidden]{ display: none !important; }
