@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  FACTS, createRoster, guess, isGame, isOver, newGame, nextPlayer, shareText, skip, total,
+  FACTS, createRoster, guess, isGame, isOver, newGame, nextPlayer, resultRows, shareText, skip, total,
 } from '../../public/trace-5/game.js';
 import { pickLanguage, translator } from '../../public/trace-5/i18n.js';
 import { players } from './made-up-data.mjs';
@@ -67,7 +67,23 @@ test('a whole game: next player, total, end and the text to share', () => {
   assert.ok(isOver(g));
   assert.ok(isGame(g, roster.nicks));
   assert.equal(total(g), 9);
-  assert.equal(shareText(g), 'Trace 5 9/10\n▮▮▮▮▮\n▮▮▮▮▯');
+});
+
+test('the result is alphabetical whatever the order of the game, and the copied text hides decoys', () => {
+  const points = { mop: 5, Pan_Kapeć: 0, 'Żółta Łódka': 3 };
+  for (const queue of [['mop', 'Pan_Kapeć', 'Żółta Łódka'], ['Żółta Łódka', 'mop', 'Pan_Kapeć']]) {
+    const g = { ...gameOf(...queue), index: 3, points: queue.map((n) => points[n]) };
+    assert.deepEqual(resultRows(g, roster), [
+      { name: 'mop', points: 5, decoy: false },
+      { name: 'Mopeda', points: null, decoy: true },
+      { name: 'Pan_Kapeć', points: 0, decoy: false },
+      { name: 'Żółta Łódka', points: 3, decoy: false },
+    ]);
+    assert.equal(shareText(g, roster), 'Trace 5 8/15\n▮▮▮▮▮\n▯▯▯▯▯\n▯▯▯▯▯\n▮▮▮▯▯');
+  }
+  // A player added after the game was saved
+  const older = { ...gameOf('mop'), index: 1, points: [5] };
+  assert.deepEqual(resultRows(older, roster).at(-1), { name: 'Żółta Łódka', points: null, decoy: false });
 });
 
 test('a damaged saved game, or one with a removed player, is not resumed', () => {
