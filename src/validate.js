@@ -47,7 +47,7 @@ async function gunzipCapped(bytes) {
   return out;
 }
 
-// Mirrors decodeLogFromUrl() in public/trace/app.js: the payload must decode to text
+// Mirrors decodeLogFromUrl() in public/log-analyzer/app.js: the payload must decode to text
 // that actually looks like a jinteki.net game log.
 export async function validatePayload(payload) {
   if (typeof payload !== 'string' || payload.length > MAX_PAYLOAD_CHARS || !PAYLOAD_RE.test(payload)) {

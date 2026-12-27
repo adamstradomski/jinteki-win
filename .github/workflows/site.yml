@@ -34,7 +34,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "22"
-      - name: Bookmarklet href matches public/trace/bookmarklet.src.js
+      - name: Bookmarklet href matches public/log-analyzer/bookmarklet.src.js
         run: node scripts/build-bookmarklet.mjs --check
       - name: All Node tests (npm test; needs no npm install)
         run: npm test

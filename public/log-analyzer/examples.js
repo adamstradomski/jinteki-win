@@ -1,8 +1,8 @@
-// Trace's two built-in example logs, for the "Log example 1/2" buttons. Kept out of
+// The Log Analyzer's two built-in example logs, for the "Log example 1/2" buttons. Kept out of
 // app.js so the page doesn't download and parse ~65 KB of text on every load: app.js
 // appends a <script src="examples.js"> the first time a button is clicked (that works
-// from file:// too, unlike fetch()). Also read by the parser tests in test/trace/.
-globalThis.TRACE_EXAMPLES = {
+// from file:// too, unlike fetch()). Also read by the parser tests in test/log-analyzer/.
+globalThis.LOG_EXAMPLES = {
   example1: `Corp Player started his turn 1 with 5  and 5 cards in HQ.
 Corp Player makes his mandatory start of turn draw.
 Corp Player spends  to install a card in the root of Server 1 (new remote).

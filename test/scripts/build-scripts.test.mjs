@@ -40,7 +40,7 @@ function run(dir, script, vars = {}, args = []){
 }
 
 const read = (dir, f) => fs.readFileSync(path.join(dir, f), 'utf8');
-const RENDER = ['scripts/render-config.mjs', 'scripts/stamp-build.mjs', 'wrangler.template.toml', 'public/trace/index.html'];
+const RENDER = ['scripts/render-config.mjs', 'scripts/stamp-build.mjs', 'wrangler.template.toml', 'public/log-analyzer/index.html'];
 
 test('render-config fills in every build variable and stamps the footer', (t) => {
   const dir = sandbox(t, RENDER);
@@ -54,19 +54,19 @@ test('render-config fills in every build variable and stamps the footer', (t) =>
   assert.match(toml, /^database_id = "00000000-0000-4000-8000-000000000000"$/m);
   assert.match(toml, /^namespace_id = "1002"$/m);
   // Warsaw local time with its UTC offset, then the short commit.
-  assert.match(read(dir, 'public/trace/index.html'), /Build: \d{4}-\d{2}-\d{2} \d{2}:\d{2} UTC\+[12] · 0123456<\/footer>/);
+  assert.match(read(dir, 'public/log-analyzer/index.html'), /Build: \d{4}-\d{2}-\d{2} \d{2}:\d{2} UTC\+[12] · 0123456<\/footer>/);
 });
 
 test('render-config fails on missing build variables and writes nothing', (t) => {
   const dir = sandbox(t, RENDER);
   // Compared with the copy, not with "Build: dev": a local `npm run build` stamps the working tree.
-  const page = read(dir, 'public/trace/index.html');
+  const page = read(dir, 'public/log-analyzer/index.html');
   const { D1_ID, RL_MISS_NS, ...some } = GOOD_VARS;
   const r = run(dir, 'scripts/render-config.mjs', { ...some, RL_CREATE_NS: '' });
   assert.equal(r.status, 1);
   assert.match(r.stderr, /^Missing build variables: D1_ID, RL_CREATE_NS, RL_MISS_NS$/m);
   assert.equal(fs.existsSync(path.join(dir, 'wrangler.toml')), false);
-  assert.equal(read(dir, 'public/trace/index.html'), page);
+  assert.equal(read(dir, 'public/log-analyzer/index.html'), page);
 });
 
 test('render-config refuses values that would break the TOML', (t) => {
@@ -91,24 +91,24 @@ test('render-config accepts only a positive whole number of RETENTION_DAYS', (t)
 });
 
 test('stamp-build fails when the footer has no Build: text', (t) => {
-  const dir = sandbox(t, ['scripts/stamp-build.mjs', 'public/trace/index.html']);
-  fs.writeFileSync(path.join(dir, 'public/trace/index.html'), '<footer>no stamp here</footer>');
+  const dir = sandbox(t, ['scripts/stamp-build.mjs', 'public/log-analyzer/index.html']);
+  fs.writeFileSync(path.join(dir, 'public/log-analyzer/index.html'), '<footer>no stamp here</footer>');
   const r = run(dir, 'scripts/stamp-build.mjs');
   assert.equal(r.status, 1);
   assert.match(r.stderr, /Footer "Build:" text not found/);
 });
 
 test('build-bookmarklet --check catches an out-of-date href, and a build fixes it', (t) => {
-  const dir = sandbox(t, ['scripts/build-bookmarklet.mjs', 'public/trace/bookmarklet.src.js', 'public/trace/index.html']);
+  const dir = sandbox(t, ['scripts/build-bookmarklet.mjs', 'public/log-analyzer/bookmarklet.src.js', 'public/log-analyzer/index.html']);
   assert.equal(run(dir, 'scripts/build-bookmarklet.mjs', {}, ['--check']).status, 0);
-  const src = path.join(dir, 'public/trace/bookmarklet.src.js');
-  fs.writeFileSync(src, fs.readFileSync(src, 'utf8').replace('Preparing your Trace link...', 'Preparing your link...'));
+  const src = path.join(dir, 'public/log-analyzer/bookmarklet.src.js');
+  fs.writeFileSync(src, fs.readFileSync(src, 'utf8').replace('Preparing your Log Analyzer link...', 'Preparing your link...'));
   const stale = run(dir, 'scripts/build-bookmarklet.mjs', {}, ['--check']);
   assert.equal(stale.status, 1);
   assert.match(stale.stderr, /out of date/);
   assert.equal(run(dir, 'scripts/build-bookmarklet.mjs').status, 0);
   assert.equal(run(dir, 'scripts/build-bookmarklet.mjs', {}, ['--check']).status, 0);
-  assert.match(read(dir, 'public/trace/index.html'), /Preparing%20your%20link/);
+  assert.match(read(dir, 'public/log-analyzer/index.html'), /Preparing%20your%20link/);
 });
 
 test('tokens.css is what build-tokens.mjs generates from tokens.json', (t) => {
