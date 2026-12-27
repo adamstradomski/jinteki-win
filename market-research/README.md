@@ -163,7 +163,7 @@ run's full log is kept in R2 (`logs/…`, see [CLI](#cli)).
 
 ## Development
 
-Python 3.12. The easiest setup is [uv](https://docs.astral.sh/uv/), which fetches Python 3.12 if
+Python 3.13. The easiest setup is [uv](https://docs.astral.sh/uv/), which fetches Python 3.13 if
 needed and installs from `uv.lock`:
 
 ```sh
@@ -191,7 +191,7 @@ Without uv, use pip and the pip locks:
 
 ```sh
 cd market-research
-python3.12 -m venv .venv && . .venv/bin/activate
+python3.13 -m venv .venv && . .venv/bin/activate
 pip install --require-hashes --no-deps -r requirements-dev.lock
 pip install --no-deps --no-build-isolation -e .
 

@@ -27,7 +27,7 @@ flowchart LR
 ```mermaid
 flowchart TB
   subgraph host[Maintainer's machine]
-    sched[cron / Task Scheduler] -->|docker run --rm --read-only| runner[market-research image<br/>Python 3.12, DuckDB]
+    sched[cron / Task Scheduler] -->|docker run --rm --read-only| runner[market-research image<br/>Python 3.13, DuckDB]
   end
   subgraph cf[Cloudflare]
     src[(R2 mr-source<br/>scrubbed source records JSON)]

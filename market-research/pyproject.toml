@@ -7,7 +7,7 @@ name = "market-research"
 version = "0.1.0"
 description = "Market Research: NSG Netrunner tournament card-meta pipeline for jinteki.win"
 readme = "README.md"
-requires-python = ">=3.12,<3.13"
+requires-python = ">=3.13,<3.14"
 license = { text = "MIT" }
 dependencies = [
   "httpx>=0.29,<0.30",
@@ -69,7 +69,7 @@ skip_covered = true
 
 [tool.ruff]
 line-length = 110
-target-version = "py312"
+target-version = "py313"
 src = ["pipeline", "tests"]
 
 [tool.ruff.lint]
@@ -83,7 +83,7 @@ ignore = ["E501", "PLR0913", "PLR2004", "PLR0912", "PLR0915", "PLR0911", "S101",
 
 [tool.mypy]
 strict = true
-python_version = "3.12"
+python_version = "3.13"
 mypy_path = "pipeline"
 packages = ["market_research"]
 plugins = ["pydantic.mypy"]
