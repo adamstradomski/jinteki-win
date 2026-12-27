@@ -25,6 +25,7 @@ export function dataProblems(players, facts) {
   }
   if (problems.length) return problems;
 
+  for (const p of players.players) if (!p.era) problems.push(`players.json: ${p.nick} has no era`);
   const nicks = players.players.map((p) => p.nick);
   const seen = new Set();
   for (const name of [...nicks, ...players.players.flatMap((p) => p.aliases), ...players.decoys]) {

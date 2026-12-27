@@ -5,7 +5,7 @@
 import { checkData, dataBase, fetchJson } from './data.js';
 import { LANGUAGES, isLanguage, pickLanguage, translator } from './i18n.js';
 import {
-  FACTS, createRoster, guess, isGame, isOver, newGame, nextPlayer, resultRows, shareText, skip, total,
+  FACTS, createRoster, guess, isGame, isOver, newGame, nextPlayer, resultGroups, shareText, skip, total,
 } from './game.js';
 
 const GAME_KEY = 'jw-trace5';
@@ -168,6 +168,20 @@ function drawMessage() {
   $('message').classList.toggle('bad', Boolean(message?.bad));
 }
 
+function resultRow({ name, points, decoy }) {
+  const li = el('li', decoy ? 'decoy' : '');
+  li.append(el('b', '', name));
+  if (decoy) {
+    li.append(el('span', 't5-got', t('decoy')));
+    return li;
+  }
+  const pips = el('span', 't5-pips');
+  pips.setAttribute('aria-hidden', 'true'); // the text next to it says the same
+  for (let k = 1; k <= FACTS; k++) pips.append(el('i', k <= points ? 'on' : ''));
+  li.append(pips, el('span', 't5-got', t('points', { n: points })));
+  return li;
+}
+
 function drawResult() {
   const max = game.queue.length * FACTS;
   $('result-total').textContent = `${total(game)} / ${max}`;
@@ -177,19 +191,21 @@ function drawResult() {
     first: game.points.filter((p) => p === FACTS).length,
   });
   $('copy').textContent = t(copyKey);
-  const rows = resultRows(game, roster).filter((r) => r.decoy || r.points !== null);
-  $('result-list').replaceChildren(...rows.map(({ name, points, decoy }) => {
-    const li = el('li', decoy ? 'decoy' : '');
-    li.append(el('b', '', name));
-    if (decoy) {
-      li.append(el('span', 't5-got', t('decoy')));
-      return li;
+  $('result-eras').replaceChildren(...resultGroups(game, roster).map(({ id, points, max, rows }) => {
+    const group = el('section', 't5-era');
+    if (id) {
+      const head = el('div', 't5-era-head');
+      const track = el('div', 'meter-track');
+      const fill = el('div', 'meter-fill');
+      fill.style.width = `${max ? (points / max) * 100 : 0}%`;
+      track.append(fill);
+      head.append(el('h3', '', t(`era_${id}`)), el('span', 't5-years', t(`years_${id}`)), el('span', 't5-got', `${points} / ${max}`), track);
+      group.append(head);
     }
-    const pips = el('span', 't5-pips');
-    pips.setAttribute('aria-hidden', 'true'); // the text next to it says the same
-    for (let k = 1; k <= FACTS; k++) pips.append(el('i', k <= points ? 'on' : ''));
-    li.append(pips, el('span', 't5-got', t('points', { n: points })));
-    return li;
+    const list = el('ul', 't5-results');
+    list.append(...rows.filter((r) => r.decoy || r.points !== null).map(resultRow));
+    group.append(list);
+    return group;
   }));
 }
 
@@ -290,7 +306,7 @@ function wireControls() {
   });
   $('copy').addEventListener('click', async () => {
     try {
-      await navigator.clipboard.writeText(shareText(game, roster));
+      await navigator.clipboard.writeText(shareText(game, roster, (id) => t(`era_${id}`)));
       copyKey = 'copied';
     } catch {
       copyKey = 'copyBlocked';

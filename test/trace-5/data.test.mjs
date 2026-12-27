@@ -41,8 +41,9 @@ test('fetchJson: a retry skips the browser cache, and every request has a time l
 test('checkData accepts complete data and refuses anything the page could not play with', () => {
   checkData(players, pl);
   checkData(players, en);
+  checkData(changed(players, (p) => { delete p.players[0].era; }), pl); // data from before eras
   for (const bad of [null, {}, { ...players, players: [] }, { ...players, decoys: undefined }, { ...players, updated: 'soon' },
-    { ...players, version: undefined }, changed(players, (p) => { delete p.players[0].aliases; })]) {
+    { ...players, version: undefined }, changed(players, (p) => { delete p.players[0].aliases; }), changed(players, (p) => { p.players[0].era = 'x'; })]) {
     assert.throws(() => checkData(bad, pl), /players\.json/);
   }
   for (const bad of [null, {}, changed(pl, (f) => { f.mop.pop(); }), changed(pl, (f) => { f.mop[2] = ''; }), changed(pl, (f) => { delete f.mop; })]) {
@@ -57,6 +58,7 @@ test('dataProblems: finds translation slips, repeated names and facts naming the
   problem(players, { en: changed(en, (f) => { f.mop[2] = 'Mop likes soup.'; }), pl }, /en: mop, fact 3 names the player/);
   problem(players, { en: { ...en, ghost: en.mop }, pl }, /"ghost" is not in players\.json/);
   problem(changed(players, (p) => { p.decoys.push('M.O.P.'); }), { en, pl }, /"M\.O\.P\." is empty or repeated/);
+  problem(changed(players, (p) => { delete p.players[1].era; }), { en, pl }, /mop has no era/);
   problem(players, { en: {}, pl }, /^en: facts/);
 });
 
