@@ -6,7 +6,7 @@ import json
 from datetime import date, timedelta
 from typing import Any
 
-from selectolax.parser import HTMLParser
+from selectolax.lexbor import LexborHTMLParser
 
 from market_research.config import COBRA_HOST
 from market_research.http import PoliteHttp
@@ -308,7 +308,7 @@ def parse_view_decks(
     html_text: str, tid: int, pid: int, t: CobraTournament, q: IngestQuality
 ) -> list[CobraDeck]:
     """Reads the hidden #corp_deck / #runner_deck inputs. No scripts run; only these inputs are read."""
-    tree = HTMLParser(html_text)
+    tree = LexborHTMLParser(html_text)
     in_cut = any(p.pid == pid and p.cut_rank is not None for p in t.players)
     vis = t.deck_visibility.swiss
     if t.deck_visibility.swiss != "public" and in_cut:

@@ -13,7 +13,7 @@ import re
 from pathlib import Path
 from typing import Any
 
-from selectolax.parser import HTMLParser
+from selectolax.lexbor import LexborHTMLParser
 
 from market_research.runner import Runtime
 from market_research.scrub import IngestQuality
@@ -91,7 +91,7 @@ def refresh(
                     r = http.get(cobra_mod.decks_url(cobra, p.pid), accept="text/html")
                     if r.status != 200:
                         continue
-                    tree = HTMLParser(r.body.decode("utf-8", "replace"))
+                    tree = LexborHTMLParser(r.body.decode("utf-8", "replace"))
                     decks = {}
                     for side in ("corp", "runner"):
                         node = tree.css_first(f"input#{side}_deck")
