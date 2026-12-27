@@ -233,6 +233,8 @@ function afterMove(knownBefore, key, params, bad) {
     $('next').focus({ preventScroll: true });
     $('answer').scrollIntoView({ block: 'nearest' });
   } else {
+    // On a phone the message is below the facts: show both, or just the new fact if they don't fit.
+    $('message').scrollIntoView({ block: 'nearest' });
     $('facts').children[game.known - 1].scrollIntoView({ block: 'nearest' });
   }
 }
