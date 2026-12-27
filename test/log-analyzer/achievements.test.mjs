@@ -1,6 +1,6 @@
-// Achievements (ACHIEVEMENTS and evaluateAchievements in public/trace/parser.js), evaluated on
+// Achievements (ACHIEVEMENTS and evaluateAchievements in public/log-analyzer/parser.js), evaluated on
 // hand-built parse results so each rule is checked on its own. Most are never earned in the golden
-// logs.   node --test test/trace/*.test.mjs
+// logs.   node --test test/log-analyzer/*.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Builds the Trace bookmarklet from public/trace/bookmarklet.src.js and writes it into the href
-// of <a id="bookmarkletBtn"> in public/trace/index.html. Nothing else in the page is touched.
+// Builds the Log Analyzer bookmarklet from public/log-analyzer/bookmarklet.src.js and writes it into the href
+// of <a id="bookmarkletBtn"> in public/log-analyzer/index.html. Nothing else in the page is touched.
 //
 //   node scripts/build-bookmarklet.mjs          rewrite the href (no-op if already current)
 //   node scripts/build-bookmarklet.mjs --check  exit 1 if the href differs from the build (CI)
@@ -12,8 +12,8 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const root = new URL('../', import.meta.url);
-const srcPath = fileURLToPath(new URL('public/trace/bookmarklet.src.js', root));
-const htmlPath = fileURLToPath(new URL('public/trace/index.html', root));
+const srcPath = fileURLToPath(new URL('public/log-analyzer/bookmarklet.src.js', root));
+const htmlPath = fileURLToPath(new URL('public/log-analyzer/index.html', root));
 const check = process.argv.includes('--check');
 
 function minify(source) {
@@ -34,14 +34,14 @@ const HREF_RE = /(<a\b[^>]*\bid="bookmarkletBtn"[^>]*?\bhref=")([^"]*)(")/;
 const html = readFileSync(htmlPath, 'utf8');
 const match = html.match(HREF_RE);
 if (!match) {
-  console.error('build-bookmarklet: no href found on #bookmarkletBtn in public/trace/index.html');
+  console.error('build-bookmarklet: no href found on #bookmarkletBtn in public/log-analyzer/index.html');
   process.exit(2);
 }
 const current = match[2];
 const built = buildHref(readFileSync(srcPath, 'utf8'));
 
-// retargetBookmarklet() in public/trace/app.js string-replaces this encoded substring.
-const prodTarget = encodeURIComponent('"https://jinteki.win/trace/#log="');
+// retargetBookmarklet() in public/log-analyzer/app.js string-replaces this encoded substring.
+const prodTarget = encodeURIComponent('"https://jinteki.win/log-analyzer/#log="');
 if (!built.includes(prodTarget)) {
   console.error('build-bookmarklet: built href lacks ' + prodTarget + ' (needed by retargetBookmarklet in app.js)');
   process.exit(1);
@@ -54,7 +54,7 @@ if (current === built) {
 if (check) {
   let i = 0;
   while (i < current.length && current[i] === built[i]) i++;
-  console.error('build-bookmarklet: href in public/trace/index.html is out of date with public/trace/bookmarklet.src.js');
+  console.error('build-bookmarklet: href in public/log-analyzer/index.html is out of date with public/log-analyzer/bookmarklet.src.js');
   console.error('  first difference at char ' + i + ':');
   console.error('  html : ' + JSON.stringify(current.slice(Math.max(0, i - 40), i + 40)));
   console.error('  build: ' + JSON.stringify(built.slice(Math.max(0, i - 40), i + 40)));

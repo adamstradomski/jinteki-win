@@ -1,11 +1,11 @@
-// Build step: stamps the footer's "Build:" line in public/trace/index.html with
+// Build step: stamps the footer's "Build:" line in public/log-analyzer/index.html with
 // the build time (Warsaw local time, with its current UTC offset) and the
 // short commit hash. Runs in Workers Builds on a fresh checkout, so the
 // stamped file is deployed but never committed; the repo copy says "dev".
 import { readFileSync, writeFileSync } from 'node:fs';
 import { execSync } from 'node:child_process';
 
-const file = new URL('../public/trace/index.html', import.meta.url);
+const file = new URL('../public/log-analyzer/index.html', import.meta.url);
 const now = new Date();
 
 const parts = Object.fromEntries(
@@ -26,7 +26,7 @@ const label = commit ? `${stamp} · ${commit.slice(0, 7)}` : stamp;
 const html = readFileSync(file, 'utf8');
 const re = /Build: [^<]*/;
 if (!re.test(html)) {
-  console.error('Footer "Build:" text not found in public/trace/index.html');
+  console.error('Footer "Build:" text not found in public/log-analyzer/index.html');
   process.exit(1);
 }
 writeFileSync(file, html.replace(re, `Build: ${label}`));

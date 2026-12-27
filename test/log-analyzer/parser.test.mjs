@@ -1,9 +1,9 @@
-// Golden tests for Trace's log parser (public/trace/parser.js).
+// Golden tests for the Log Analyzer's parser (public/log-analyzer/parser.js).
 //
-// Every test/*.log and both built-in example logs (public/trace/examples.js)
+// Every test/*.log and both built-in example logs (public/log-analyzer/examples.js)
 // are parsed, and parseLog()'s output plus the achievements it earns must
-// match test/trace/golden/<name>.json exactly. Run with:
-//   node --test test/trace/*.test.mjs
+// match test/log-analyzer/golden/<name>.json exactly. Run with:
+//   node --test test/log-analyzer/*.test.mjs
 // When a parser change is meant to change the output, regenerate the golden
 // files with UPDATE_GOLDEN=1 and review the diff before committing it.
 import { test } from 'node:test';
@@ -15,8 +15,8 @@ import { fileURLToPath } from 'node:url';
 import { BROWSER_GLOBALS, loadClassicScript, loadParser } from './load-parser.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const TRACE = path.join(ROOT, 'public/trace');
-const GOLDEN = path.join(ROOT, 'test/trace/golden');
+const PAGE = path.join(ROOT, 'public/log-analyzer');
+const GOLDEN = path.join(ROOT, 'test/log-analyzer/golden');
 
 // Key-sorted copy, so the JSON doesn't depend on property insertion order.
 function canonical(value){
@@ -41,7 +41,7 @@ function goldenJson(parser, text){
 }
 
 function goldenInputs(){
-  const examples = loadClassicScript(path.join(TRACE, 'examples.js')).TRACE_EXAMPLES;
+  const examples = loadClassicScript(path.join(PAGE, 'examples.js')).LOG_EXAMPLES;
   const inputs = { 'example-1': examples.example1, 'example-2': examples.example2 };
   const logs = fs.readdirSync(path.join(ROOT, 'test')).filter(f => f.endsWith('.log')).sort();
   for (const f of logs) inputs[f.replace(/\.log$/, '')] = fs.readFileSync(path.join(ROOT, 'test', f), 'utf8');
@@ -52,7 +52,7 @@ const touched = [];
 const parser = loadParser(touched);
 const inputs = goldenInputs();
 
-test('parser.js exposes TraceParser', () => {
+test('parser.js exposes LogParser', () => {
   assert.equal(typeof parser, 'object');
   assert.equal(typeof parser.parseLog, 'function');
   assert.equal(typeof parser.evaluateAchievements, 'function');
@@ -89,7 +89,7 @@ test('parser.js never touches the DOM or other browser APIs', () => {
   for (const text of Object.values(inputs)) parser.parseLog(text);
   assert.deepEqual(touched, []);
   // And a source-level check, for code paths the inputs didn't reach.
-  const source = fs.readFileSync(path.join(TRACE, 'parser.js'), 'utf8')
+  const source = fs.readFileSync(path.join(PAGE, 'parser.js'), 'utf8')
     .replace(/\/\*[\s\S]*?\*\//g, '')
     .replace(/(^|[^:\\])\/\/.*$/gm, '$1');
   const found = BROWSER_GLOBALS.filter(name => new RegExp(String.raw`(?<![\w.$'"])${name}\s*[.([]`).test(source));
