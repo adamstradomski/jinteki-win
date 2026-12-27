@@ -93,7 +93,7 @@
 .side-toggle .runner[aria-pressed="true"] { background: var(--runner); border-color: var(--runner); }
 
 /* ---------- Theme switcher (family) ---------- */
-.theme-switcher { display: inline-flex; gap: 2px; padding: 3px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--panel); }
+.theme-switcher { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 3px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--panel); }
 .theme-switcher button { font-family: var(--font-mono); font-size: 11.5px; padding: 6px 10px; border: 0; border-radius: var(--radius-md); background: transparent; color: var(--dim); cursor: pointer; white-space: nowrap; }
 .theme-switcher button:hover { color: var(--text); }
 .theme-switcher button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); font-weight: 600; }

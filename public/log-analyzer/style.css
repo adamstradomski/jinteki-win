@@ -150,10 +150,16 @@ tr:hover td{ background: var(--panel-2); }
 
 .mini-table{ margin-bottom: 4px; }
 
-/* Wide tables scroll sideways inside their own box instead of stretching the page. */
-.table-scroll{ overflow-x: auto; -webkit-overflow-scrolling: touch; max-width: 100%; margin-bottom: 6px; }
+/* Wide tables scroll sideways inside their own box instead of stretching the page. The box is
+   positioned so that it also clips the .visually-hidden texts in the tables. */
+.table-scroll{ position: relative; overflow-x: auto; -webkit-overflow-scrolling: touch; max-width: 100%; margin-bottom: 6px; }
 .table-scroll > table{ margin-bottom: 0; }
 
+@media (max-width: 1120px){
+  /* Badge descriptions start at the left edge of the row, so none sticks out of the screen. */
+  .player-badges{ position: relative; }
+  .player-badges .badge[data-desc]{ position: static; }
+}
 @media (max-width: 640px){
   body{ padding: 24px 10px 60px; }
   .panel{ padding: 14px 12px; }
