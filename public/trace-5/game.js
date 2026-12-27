@@ -4,6 +4,10 @@
 
 export const FACTS = 5;
 
+// When players joined the scene, oldest first: `era` in players.json is one of these ids. Their names
+// and years are era_<id> and years_<id> in content/.
+export const ERAS = ['pioneers', 'twilight', 'newwave'];
+
 export const normalize = (s) => s.toLowerCase().replace(/ł/g, 'l').normalize('NFD').replace(/[^a-z0-9]/g, '');
 
 // `data` is players.json.
@@ -15,6 +19,7 @@ export function createRoster({ players, decoys }) {
   return {
     nicks,
     names,
+    eraOf: new Map(players.map((p) => [p.nick, p.era])),
     // The nickname this text stands for (letter case, accents and punctuation don't matter), or null.
     exact: (text) => exact.get(normalize(text)) ?? null,
     matching: (text) => names.filter((n) => normalize(n).includes(normalize(text))),
@@ -79,16 +84,33 @@ export function nextPlayer(s) {
   s.done = null;
 }
 
-// The result in the alphabetical order of roster.names, so that players can compare theirs although
-// each game has its own order. `points` is null for a name that wasn't in this game (a decoy, or a
-// player added since).
-export function resultRows(s, roster) {
-  const points = new Map(s.queue.map((nick, i) => [nick, s.points[i]]));
-  return roster.names.map((name) => ({ name, points: points.get(name) ?? null, decoy: !roster.nicks.includes(name) }));
+// The result per era, [{ id, points, max, rows }], with rows [{ name, points }] in the alphabetical
+// order of roster.names, so that players can compare theirs although each game has its own order.
+// Decoys are listed in the last era as if missed, with 0 points that don't count towards max, so that
+// a result can be shown or read aloud without telling who is in the quiz. `points` is null for a
+// player added since the game. When a player has no era, as in data uploaded before eras were added,
+// everyone is in one group with a null id.
+export function resultGroups(s, roster) {
+  const got = new Map(s.queue.map((nick, i) => [nick, s.points[i]]));
+  const hasEras = roster.nicks.every((nick) => ERAS.includes(roster.eraOf.get(nick)));
+  const groups = (hasEras ? ERAS : [null]).map((id) => ({ id, points: 0, max: 0, rows: [] }));
+  for (const name of roster.names) {
+    const decoy = !roster.nicks.includes(name);
+    const group = decoy || !hasEras ? groups.at(-1) : groups.find((g) => g.id === roster.eraOf.get(name));
+    const points = decoy ? 0 : got.get(name) ?? null;
+    group.rows.push({ name, points });
+    if (decoy || points === null) continue;
+    group.points += points;
+    group.max += FACTS;
+  }
+  return groups.filter((g) => g.rows.length);
 }
 
-// One row per name. A decoy looks like a missed player, so the text doesn't tell who is in the quiz.
-export function shareText(s, roster) {
-  const rows = resultRows(s, roster).map(({ points }) => '▮'.repeat(points ?? 0) + '▯'.repeat(FACTS - (points ?? 0)));
-  return [`Trace 5 ${total(s)}/${s.queue.length * FACTS}`, ...rows].join('\n');
+// The total, then for each era its points and one row per name. `eraName` returns the name for an era id.
+export function shareText(s, roster, eraName) {
+  const parts = resultGroups(s, roster).map(({ id, points, max, rows }) => [
+    ...(id ? [`${eraName(id)} ${points}/${max}`] : []),
+    ...rows.map((r) => '▮'.repeat(r.points ?? 0) + '▯'.repeat(FACTS - (r.points ?? 0))),
+  ].join('\n'));
+  return [`Trace 5 ${total(s)}/${s.queue.length * FACTS}`, ...parts].join('\n\n');
 }

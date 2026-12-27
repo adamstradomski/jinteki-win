@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { LANGUAGES, DEFAULT_LANGUAGE } from '../../public/trace-5/i18n.js';
+import { ERAS } from '../../public/trace-5/game.js';
 import { DATA_BASE } from '../../public/trace-5/data.js';
 
 const PAGE = new URL('../../public/trace-5/', import.meta.url);
@@ -61,5 +62,6 @@ test('app.js: every text it asks for exists', () => {
   const source = text('app.js');
   const used = [...source.matchAll(/\b(?:t|say)\('(\w+)'/g), ...source.matchAll(/'(msg\w+)'/g)].map((m) => m[1]);
   assert.ok(used.length > 10);
+  for (const id of ERAS) used.push(`era_${id}`, `years_${id}`);
   for (const key of used) assert.ok(key in reference, key);
 });

@@ -133,13 +133,13 @@ version computed with the old code. Older versions stay in the bucket for 14 day
 
 ## Trace 5
 
-`/trace-5/` is a quiz: guess one of the Polish Netrunner players from up to five facts, revealed one at a time; a hit scores 5 points after the first fact, down to 1 after the fifth. Everything runs in the browser; the game in progress is saved in `localStorage['jw-trace5']`. In `public/trace-5/`, the rules are in `game.js`, the languages in `i18n.js`, the data source and its checks in `data.js` (none of them touches the DOM), the rendering in `app.js` and the page's own texts in `content/ui.<language>.json`.
+`/trace-5/` is a quiz: guess one of the Polish Netrunner players from up to five facts, revealed one at a time; a hit scores 5 points after the first fact, down to 1 after the fifth. The result is split by era (`ERAS` in `game.js`), with the decoys in the last one, shown as players who scored 0. Everything runs in the browser; the game in progress is saved in `localStorage['jw-trace5']`. In `public/trace-5/`, the rules are in `game.js`, the languages in `i18n.js`, the data source and its checks in `data.js` (none of them touches the DOM), the rendering in `app.js` and the page's own texts in `content/ui.<language>.json`.
 
 **The players and their facts are not in this repo, which is public: never commit them, or quote them in code, tests, docs or commit messages.** They are three files in the `trace-5/` folder of the `mr-published` R2 bucket, served from `https://data.jinteki.win/trace-5/` (anyone with the address can still read them):
 
 | File | What it holds |
 |---|---|
-| `players.json` | Shared by all languages: `players` (each with `nick` and `aliases`, other accepted spellings), `decoys` (made-up answers for the list), `version` and `updated` (`YYYY-MM-DD`) |
+| `players.json` | Shared by all languages: `players` (each with `nick` and `aliases`, other accepted spellings, and `era`: when they joined the scene, judged by their first known tournament, published deck or account: `pioneers` before 2016, `twilight` for 2016–2018, `newwave` since 2019), `decoys` (made-up answers for the list), `version` and `updated` (`YYYY-MM-DD`) |
 | `facts.<language>.json` | Five facts for each `nick`, from the hardest (5 points) to the easiest (1 point) |
 
 On `localhost` and `127.0.0.1` the page reads `public/trace-5/data/` instead, so copy the three files there for a local preview. Git ignores that folder and those file names, and `public/.assetsignore` keeps the folder out of a manual deploy; preview with a static file server, since `wrangler dev` leaves it out too. When the data can't be loaded or is incomplete, the page says so and offers to try again; the saved game is kept.

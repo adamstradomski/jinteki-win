@@ -4,9 +4,9 @@ export const players = {
   version: '0.1',
   updated: '2020-01-31',
   players: [
-    { nick: 'Żółta Łódka', aliases: [] },
-    { nick: 'mop', aliases: ['mopsik77'] },
-    { nick: 'Pan_Kapeć', aliases: ['kapec'] },
+    { nick: 'Żółta Łódka', aliases: [], era: 'pioneers' },
+    { nick: 'mop', aliases: ['mopsik77'], era: 'newwave' },
+    { nick: 'Pan_Kapeć', aliases: ['kapec'], era: 'pioneers' },
   ],
   decoys: ['Mopeda'],
 };
