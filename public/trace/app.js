@@ -982,15 +982,14 @@ document.getElementById('permalinkBtn').addEventListener('click', async () => {
   }
 });
 
-// ---- Report a bug: opens a prefilled GitHub issue. The log link is built
-// the same way the plain "Share link" button does (compressed + embedded in
-// the URL fragment, never sent anywhere) and dropped into the issue body —
-// but that means a big log can make the resulting GitHub URL too long for
-// the browser/GitHub to accept as a prefill, so past a size threshold this
-// falls back to copying the template (share link included) to the
-// clipboard and opening a blank issue for the user to paste it into.
+// ---- Report a bug: copies a report to paste into a Discord message to the
+// author (Discord links can't prefill a message). The log link in it is built
+// the same way the plain "Share link" button does: compressed + embedded in
+// the URL fragment, never sent anywhere. That makes most reports longer than
+// one Discord message, so the status line then says what to do about it.
+const REPORT_CONTACT = 'inermis';
+const DISCORD_MESSAGE_LIMIT = 2000; // characters, without Nitro
 const BUG_REPORT_TEMPLATE = (logLine) => `**What is the problem:**\n\n\n**How it is now:**\n\n\n**How it is expected to be:**\n\n\n**Link to the log:** ${logLine}\n`;
-const NEW_ISSUE_URL = 'https://github.com/adamstradomski/jinteki-analyzer/issues/new';
 
 document.getElementById('reportBugBtn').addEventListener('click', async () => {
   const text = logInput.value;
@@ -1004,18 +1003,16 @@ document.getElementById('reportBugBtn').addEventListener('click', async () => {
     }
   }
   const body = BUG_REPORT_TEMPLATE(logLine);
-  const prefillUrl = NEW_ISSUE_URL + '?title=' + encodeURIComponent('Bug report') + '&body=' + encodeURIComponent(body);
-  if (prefillUrl.length > 8000){
-    window.open(NEW_ISSUE_URL, '_blank');
-    try {
-      await navigator.clipboard.writeText(body);
-      statusMsg.textContent = 'The log is too large to prefill via link — opened a blank issue instead and copied the bug report template (with share link) to your clipboard. Paste it in.';
-    } catch (e) {
-      statusMsg.textContent = "The log is too large to prefill via link, and the template couldn't be copied automatically (" + e.message + '). Opened a blank issue — copy the share link from the "Share link" button above and paste it in manually.';
-    }
-  } else {
-    window.open(prefillUrl, '_blank');
+  try {
+    await navigator.clipboard.writeText(body);
+  } catch (e) {
+    statusMsg.textContent = `Message ${REPORT_CONTACT} on Discord: say what is wrong and add a link to the log from the "Share link" button. (The report template couldn't be copied automatically.)`;
+    return;
   }
+  statusMsg.textContent = `Bug report template copied. Paste it into a Discord message to ${REPORT_CONTACT} and fill it in.`
+    + (body.length > DISCORD_MESSAGE_LIMIT
+      ? ' With this log it is too long for one Discord message: send it as a text file, or replace the log link with a short one ("Share link", then "Shorten link").'
+      : '');
 });
 
 document.getElementById('copyPermalinkBtn').addEventListener('click', () => {

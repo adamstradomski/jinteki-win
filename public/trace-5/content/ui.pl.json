@@ -34,8 +34,7 @@
   "copyBlocked": "Kopiowanie zablokowane w tej przeglądarce",
   "newGame": "Nowa gra",
   "footerVersion": "Wersja quizu: {version}. Dane: stan na {date}.",
-  "footerRemoval": "Jesteś w tym quizie i chcesz poprawić lub usunąć swój wpis?",
-  "footerRemovalLink": "Zgłoś to na GitHubie",
+  "footerContact": "Masz uwagi albo chcesz zmienić lub usunąć swój wpis? Napisz do inermis na Discordzie.",
   "footerSupport": "Podoba Ci się quiz? Możesz",
   "footerSupportLink": "wesprzeć stronę na Ko-fi",
   "footerDisclaimer": "Projekt fanowski, niezwiązany z Null Signal Games ani Fantasy Flight Games."

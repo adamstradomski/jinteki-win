@@ -20,7 +20,7 @@ Trace: Paste (or bookmarklet-import) a finished game's chat log and get parsed s
 - **Charts** — agenda points, net credits gained per turn, credit pool over time, cards in hand, and cumulative cards drawn, plotted both by each player's own turn number and on a shared/interleaved turn-order axis.
 - **Per-card tables** — credits gained/spent and net value attributed to each installed card, plus operations/events, with a flagged-lines list for anything the parser couldn't confidently resolve.
 - **Share link** — compresses the pasted log and encodes it into a URL fragment (`/trace/#log=...`) so a whole game can be shared as a link. The log never touches a server; only whoever has the link can decode it in their own browser.
-- **Report a bug** — opens a prefilled GitHub issue, including an auto-generated share link to the log that triggered the problem.
+- **Report a bug** — copies a report template, including an auto-generated share link to the log that triggered the problem, to paste into a Discord message to `inermis`.
 - **Optional short links** — opt-in only; unlike the plain share link, this stores the encoded log on jinteki.win's own shortener (`src/`, run by the site's Cloudflare Worker) and returns a `jinteki.win/s/<id>` link.
 
 ## Privacy
@@ -148,7 +148,7 @@ The page opens in the language from `?lang=pl` / `?lang=en`, else the last one c
 
 - **To change the data**, edit your copy outside the repo and set `updated`. Polish is the original; keep names of decks, cards, identities and tournaments as they are, and avoid gendered pronouns for players in English. Then run `node scripts/check-trace5-data.mjs <folder>` and upload each file: `npx wrangler r2 object put mr-published/trace-5/<file> --remote --file <folder>/<file> --content-type application/json --cache-control "public, max-age=300"`. No deploy is needed.
 - **To add a language**, add it to `LANGUAGES` in `i18n.js`, create its `ui` file (`npm test` lists whatever is missing) and upload its `facts` file before deploying.
-- **To remove a player who asks for it** (the footer links to a GitHub issue form), delete them from `players.json` and every `facts.*.json`, and upload. A saved game with that player starts over.
+- **To remove a player who asks for it** (the footer asks them to message `inermis` on Discord), delete them from `players.json` and every `facts.*.json`, and upload. A saved game with that player starts over.
 - The bucket's CORS policy must allow the page's origin, for the test Worker too: see [operations](docs/market-research/operations.md#custom-domain-and-cache-rules).
 
 ## Support
@@ -157,4 +157,4 @@ If this tool is useful to you, consider [supporting it on Ko-fi](https://ko-fi.c
 
 ## Reporting issues
 
-Use the in-app "Report a bug" button (it auto-fills a template and a share link to the log in question), or open an issue directly at [github.com/adamstradomski/jinteki-analyzer/issues](https://github.com/adamstradomski/jinteki-analyzer/issues/new).
+Message `inermis` on Discord: bugs, ideas, and requests to change or remove content (such as a Trace 5 entry). For a problem with a game log, use the "Report a bug" button in the log analyzer: it copies a template and a share link to the log in question.
