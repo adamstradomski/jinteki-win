@@ -5,7 +5,7 @@
 import { checkData, dataBase, fetchJson } from './data.js';
 import { LANGUAGES, isLanguage, pickLanguage, translator } from './i18n.js';
 import {
-  FACTS, createRoster, guess, isGame, isOver, newGame, nextPlayer, shareText, skip, total,
+  FACTS, createRoster, guess, isGame, isOver, newGame, nextPlayer, resultRows, shareText, skip, total,
 } from './game.js';
 
 const GAME_KEY = 'jw-trace5';
@@ -177,13 +177,18 @@ function drawResult() {
     first: game.points.filter((p) => p === FACTS).length,
   });
   $('copy').textContent = t(copyKey);
-  $('result-list').replaceChildren(...game.queue.map((nick, i) => {
-    const li = el('li');
+  const rows = resultRows(game, roster).filter((r) => r.decoy || r.points !== null);
+  $('result-list').replaceChildren(...rows.map(({ name, points, decoy }) => {
+    const li = el('li', decoy ? 'decoy' : '');
+    li.append(el('b', '', name));
+    if (decoy) {
+      li.append(el('span', 't5-got', t('decoy')));
+      return li;
+    }
     const pips = el('span', 't5-pips');
-    pips.setAttribute('role', 'img');
-    pips.setAttribute('aria-label', t('points', { n: game.points[i] }));
-    for (let k = 1; k <= FACTS; k++) pips.append(el('i', k <= game.points[i] ? 'on' : ''));
-    li.append(el('b', '', nick), pips);
+    pips.setAttribute('aria-hidden', 'true'); // the text next to it says the same
+    for (let k = 1; k <= FACTS; k++) pips.append(el('i', k <= points ? 'on' : ''));
+    li.append(pips, el('span', 't5-got', t('points', { n: points })));
     return li;
   }));
 }
@@ -285,7 +290,7 @@ function wireControls() {
   });
   $('copy').addEventListener('click', async () => {
     try {
-      await navigator.clipboard.writeText(shareText(game));
+      await navigator.clipboard.writeText(shareText(game, roster));
       copyKey = 'copied';
     } catch {
       copyKey = 'copyBlocked';

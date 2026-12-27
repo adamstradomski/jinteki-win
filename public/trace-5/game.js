@@ -79,7 +79,16 @@ export function nextPlayer(s) {
   s.done = null;
 }
 
-export function shareText(s) {
-  const rows = s.points.map((p) => '▮'.repeat(p) + '▯'.repeat(FACTS - p));
+// The result in the alphabetical order of roster.names, so that players can compare theirs although
+// each game has its own order. `points` is null for a name that wasn't in this game (a decoy, or a
+// player added since).
+export function resultRows(s, roster) {
+  const points = new Map(s.queue.map((nick, i) => [nick, s.points[i]]));
+  return roster.names.map((name) => ({ name, points: points.get(name) ?? null, decoy: !roster.nicks.includes(name) }));
+}
+
+// One row per name. A decoy looks like a missed player, so the text doesn't tell who is in the quiz.
+export function shareText(s, roster) {
+  const rows = resultRows(s, roster).map(({ points }) => '▮'.repeat(points ?? 0) + '▯'.repeat(FACTS - (points ?? 0)));
   return [`Trace 5 ${total(s)}/${s.queue.length * FACTS}`, ...rows].join('\n');
 }

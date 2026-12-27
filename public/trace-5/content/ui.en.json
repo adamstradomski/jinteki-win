@@ -29,6 +29,7 @@
   "showResult": "See the result",
   "resultTitle": "Result",
   "resultSummary": "Players recognised: {hits} of {total}. After the first fact: {first}.",
+  "decoy": "decoy",
   "copy": "Copy result",
   "copied": "Result copied",
   "copyBlocked": "Copying is blocked in this browser",

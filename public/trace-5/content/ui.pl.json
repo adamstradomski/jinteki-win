@@ -29,6 +29,7 @@
   "showResult": "Zobacz wynik",
   "resultTitle": "Wynik",
   "resultSummary": "Rozpoznani gracze: {hits} z {total}. Po pierwszym fakcie: {first}.",
+  "decoy": "zmyłka",
   "copy": "Skopiuj wynik",
   "copied": "Skopiowano wynik",
   "copyBlocked": "Kopiowanie zablokowane w tej przeglądarce",
