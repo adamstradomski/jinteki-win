@@ -84,11 +84,12 @@ export function nextPlayer(s) {
   s.done = null;
 }
 
-// The result per era, [{ id, points, max, rows }], with rows [{ name, points, decoy }] in the
-// alphabetical order of roster.names, so that players can compare theirs although each game has its
-// own order. A row's `points` is null for a name that wasn't in this game (a decoy, or a player added
-// since). Decoys are listed in the last era. When a player has no era, as in data uploaded before
-// eras were added, everyone is in one group with a null id.
+// The result per era, [{ id, points, max, rows }], with rows [{ name, points }] in the alphabetical
+// order of roster.names, so that players can compare theirs although each game has its own order.
+// Decoys are listed in the last era as if missed, with 0 points that don't count towards max, so that
+// a result can be shown or read aloud without telling who is in the quiz. `points` is null for a
+// player added since the game. When a player has no era, as in data uploaded before eras were added,
+// everyone is in one group with a null id.
 export function resultGroups(s, roster) {
   const got = new Map(s.queue.map((nick, i) => [nick, s.points[i]]));
   const hasEras = roster.nicks.every((nick) => ERAS.includes(roster.eraOf.get(nick)));
@@ -96,17 +97,16 @@ export function resultGroups(s, roster) {
   for (const name of roster.names) {
     const decoy = !roster.nicks.includes(name);
     const group = decoy || !hasEras ? groups.at(-1) : groups.find((g) => g.id === roster.eraOf.get(name));
-    const points = got.get(name) ?? null;
-    group.rows.push({ name, points, decoy });
-    if (points === null) continue;
+    const points = decoy ? 0 : got.get(name) ?? null;
+    group.rows.push({ name, points });
+    if (decoy || points === null) continue;
     group.points += points;
     group.max += FACTS;
   }
   return groups.filter((g) => g.rows.length);
 }
 
-// The total, then for each era its points and one row per name. A decoy looks like a missed player,
-// so the text doesn't tell who is in the quiz. `eraName` returns the name for an era id.
+// The total, then for each era its points and one row per name. `eraName` returns the name for an era id.
 export function shareText(s, roster, eraName) {
   const parts = resultGroups(s, roster).map(({ id, points, max, rows }) => [
     ...(id ? [`${eraName(id)} ${points}/${max}`] : []),

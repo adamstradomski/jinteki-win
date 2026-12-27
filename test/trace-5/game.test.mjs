@@ -69,27 +69,26 @@ test('a whole game: next player, total, end and the text to share', () => {
   assert.equal(total(g), 9);
 });
 
-test('the result is per era, alphabetical whatever the order of the game, with decoys in the last era', () => {
+test('the result is per era, alphabetical whatever the order of the game, with decoys in the last era as if missed', () => {
   const points = { mop: 5, Pan_Kapeć: 0, 'Żółta Łódka': 3 };
   for (const queue of [['mop', 'Pan_Kapeć', 'Żółta Łódka'], ['Żółta Łódka', 'mop', 'Pan_Kapeć']]) {
     const g = { ...gameOf(...queue), index: 3, points: queue.map((n) => points[n]) };
     assert.deepEqual(resultGroups(g, roster), [
       { id: 'pioneers', points: 3, max: 10, rows: [
-        { name: 'Pan_Kapeć', points: 0, decoy: false },
-        { name: 'Żółta Łódka', points: 3, decoy: false },
+        { name: 'Pan_Kapeć', points: 0 },
+        { name: 'Żółta Łódka', points: 3 },
       ] },
       { id: 'newwave', points: 5, max: 5, rows: [
-        { name: 'mop', points: 5, decoy: false },
-        { name: 'Mopeda', points: null, decoy: true },
+        { name: 'mop', points: 5 },
+        { name: 'Mopeda', points: 0 },
       ] },
     ]);
-    // The copied text doesn't tell the decoy from a missed player
     assert.equal(shareText(g, roster, (id) => id.toUpperCase()),
       'Trace 5 8/15\n\nPIONEERS 3/10\n▯▯▯▯▯\n▮▮▮▯▯\n\nNEWWAVE 5/5\n▮▮▮▮▮\n▯▯▯▯▯');
   }
   // A player added after the game was saved
   const older = { ...gameOf('mop'), index: 1, points: [5] };
-  assert.deepEqual(resultGroups(older, roster)[0].rows.at(-1), { name: 'Żółta Łódka', points: null, decoy: false });
+  assert.deepEqual(resultGroups(older, roster)[0].rows.at(-1), { name: 'Żółta Łódka', points: null });
 });
 
 test('the result is one alphabetical group when a player has no era', () => {

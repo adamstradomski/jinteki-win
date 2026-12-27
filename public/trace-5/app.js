@@ -168,17 +168,12 @@ function drawMessage() {
   $('message').classList.toggle('bad', Boolean(message?.bad));
 }
 
-function resultRow({ name, points, decoy }) {
-  const li = el('li', decoy ? 'decoy' : '');
-  li.append(el('b', '', name));
-  if (decoy) {
-    li.append(el('span', 't5-got', t('decoy')));
-    return li;
-  }
+function resultRow({ name, points }) {
+  const li = el('li');
   const pips = el('span', 't5-pips');
   pips.setAttribute('aria-hidden', 'true'); // the text next to it says the same
   for (let k = 1; k <= FACTS; k++) pips.append(el('i', k <= points ? 'on' : ''));
-  li.append(pips, el('span', 't5-got', t('points', { n: points })));
+  li.append(el('b', '', name), pips, el('span', 't5-got', t('points', { n: points })));
   return li;
 }
 
@@ -203,7 +198,7 @@ function drawResult() {
       group.append(head);
     }
     const list = el('ul', 't5-results');
-    list.append(...rows.filter((r) => r.decoy || r.points !== null).map(resultRow));
+    list.append(...rows.filter((r) => r.points !== null).map(resultRow));
     group.append(list);
     return group;
   }));
