@@ -1,6 +1,6 @@
 // Small hand-written logs for parser behaviour the golden logs (test/*.log) don't exercise:
 // other paste formats, line kinds that are rare in real games, and bad input.
-//   node --test test/trace/*.test.mjs
+//   node --test test/log-analyzer/*.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 

@@ -1,0 +1,4 @@
+# The Log Analyzer was called Trace and lived at /trace/. Share links, bookmarks and bookmarklets
+# people already installed still open it there; browsers keep the #log=… part across a redirect.
+/trace /log-analyzer/ 301
+/trace/* /log-analyzer/:splat 301

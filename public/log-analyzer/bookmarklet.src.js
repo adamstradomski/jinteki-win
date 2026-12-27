@@ -1,4 +1,4 @@
-// Source of the Trace bookmarklet: the href of #bookmarkletBtn in public/trace/index.html.
+// Source of the Log Analyzer bookmarklet: the href of #bookmarkletBtn in public/log-analyzer/index.html.
 //
 // Build:  node scripts/build-bookmarklet.mjs          (rewrites that href)
 // Check:  node scripts/build-bookmarklet.mjs --check  (fails if the href is out of date; run in CI)
@@ -13,7 +13,7 @@
 // "var x", "return x", a string, etc.), and the code itself is written already minified, with
 // the comments carrying the meaning. The file is also valid JS as it stands (node --check).
 //
-// public/trace/app.js retargetBookmarklet() swaps encodeURIComponent('"https://jinteki.win/trace/#log="')
+// public/log-analyzer/app.js retargetBookmarklet() swaps encodeURIComponent('"https://jinteki.win/log-analyzer/#log="')
 // in the built href for the local origin on dev/preview hosts, so keep that exact string literal
 // (double quotes included) in s() below.
 //
@@ -23,7 +23,7 @@
 //     matching how the log pastes);
 //   - opens a new tab straight away (inside the click, so popup blockers allow it);
 //   - gzips the text (CompressionStream) when available, base64url-encodes it and sends the tab
-//     to https://jinteki.win/trace/#log=gz.<data> (or raw.<data> without CompressionStream).
+//     to https://jinteki.win/log-analyzer/#log=gz.<data> (or raw.<data> without CompressionStream).
 //
 // Variable key (single letters keep the URL short; they are hoisted function-scope vars):
 //   e  the log's .messages element (inside the forEach: one child entry; in callbacks: the arg)
@@ -34,7 +34,7 @@
 //   o  username text, later the CompressionStream
 //   l  the message's direct child divs, later the stream writer
 //   i  message text; also the base64url helper function i()
-//   s  navigates the new tab (or a fresh one) to the Trace URL
+//   s  navigates the new tab (or a fresh one) to the Log Analyzer URL
 !function(){
   // Newer jinteki.net markup first, then the older one.
   var e=document.querySelector(".log .messages")||document.querySelector("div.messages");
@@ -62,7 +62,7 @@
     if(t){
       // Open the tab now, while still inside the user's click.
       var n=window.open("","_blank");
-      n&&n.document.write("Preparing your Trace link...");
+      n&&n.document.write("Preparing your Log Analyzer link...");
       var a=(new TextEncoder).encode(t);
       if(window.CompressionStream){
         var o=new CompressionStream("gzip"),
@@ -73,20 +73,20 @@
           s("gz."+i(new Uint8Array(e)))
         }).catch(function(e){
           n&&n.close(),
-          alert("Trace: could not compress the log ("+e.message+").")
+          alert("Log Analyzer: could not compress the log ("+e.message+").")
         })
       }else s("raw."+i(a))
-    }else alert("Trace: the log panel is empty. Play or load a game first.")
-  }else alert("Trace: could not find a game log on this page. Open a finished jinteki.net game first.");
+    }else alert("Log Analyzer: the log panel is empty. Play or load a game first.")
+  }else alert("Log Analyzer: could not find a game log on this page. Open a finished jinteki.net game first.");
   // Bytes -> base64url without padding. Chunked so String.fromCharCode.apply stays under
   // the engine's argument limit on long logs.
   function i(e){
     for(var r="",t=0;t<e.length;t+=32768)r+=String.fromCharCode.apply(null,e.subarray(t,t+32768));
     return btoa(r).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"")
   }
-  // Send the pre-opened tab to Trace, or open one if the popup was blocked.
+  // Send the pre-opened tab to the Log Analyzer, or open one if the popup was blocked.
   function s(e){
-    var r="https://jinteki.win/trace/#log="+e;
+    var r="https://jinteki.win/log-analyzer/#log="+e;
     n?n.location.href=r:window.open(r,"_blank")
   }
 }();

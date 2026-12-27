@@ -1,5 +1,5 @@
-// Trace: renders the stats, charts and tables for a pasted jinteki.net game log.
-// The parsing itself lives in parser.js (globalThis.TraceParser), loaded just before this.
+// Log Analyzer: renders the stats, charts and tables for a pasted jinteki.net game log.
+// The parsing itself lives in parser.js (globalThis.LogParser), loaded just before this.
 // Loaded as a classic script at the end of index.html (the page's CSP forbids inline scripts).
 
 // Series colours come from the current theme (design system tokens), so they are
@@ -28,7 +28,7 @@ function getChartColors(data){
   });
 }
 
-const { parseLog, evaluateAchievements } = TraceParser;
+const { parseLog, evaluateAchievements } = LogParser;
 
 // ---- UI wiring ----
 const logInput = document.getElementById('logInput');
@@ -810,7 +810,7 @@ function warnAgainstBookmarkletClick(e){
 }
 document.getElementById('bookmarkletBtn').addEventListener('click', warnAgainstBookmarkletClick);
 
-// The bookmarklet's href hardcodes https://jinteki.win/trace/ as its target. When
+// The bookmarklet's href hardcodes https://jinteki.win/log-analyzer/ as its target. When
 // the page is served from somewhere else over http(s) — e.g. the test Worker
 // on workers.dev — point it at that origin instead, so a bookmark dragged
 // from the test site opens games in the test site rather than production.
@@ -818,8 +818,8 @@ document.getElementById('bookmarkletBtn').addEventListener('click', warnAgainstB
 (function retargetBookmarklet(){
   if (!/^https?:$/.test(location.protocol) || location.hostname === 'jinteki.win') return;
   const btn = document.getElementById('bookmarkletBtn');
-  const prod = encodeURIComponent('"https://jinteki.win/trace/#log="');
-  const here = encodeURIComponent('"' + location.origin + '/trace/#log="');
+  const prod = encodeURIComponent('"https://jinteki.win/log-analyzer/#log="');
+  const here = encodeURIComponent('"' + location.origin + '/log-analyzer/#log="');
   btn.setAttribute('href', btn.getAttribute('href').replace(prod, here));
 })();
 
@@ -839,12 +839,12 @@ document.getElementById('parseBtn').addEventListener('click', runParse);
 // tag rather than fetch() so it also works when the page is opened as a local file.
 let examplesPromise = null;
 function loadExamples(){
-  if (globalThis.TRACE_EXAMPLES) return Promise.resolve(globalThis.TRACE_EXAMPLES);
+  if (globalThis.LOG_EXAMPLES) return Promise.resolve(globalThis.LOG_EXAMPLES);
   if (!examplesPromise){
     examplesPromise = new Promise((resolve, reject) => {
       const script = document.createElement('script');
       script.src = 'examples.js';
-      script.addEventListener('load', () => resolve(globalThis.TRACE_EXAMPLES));
+      script.addEventListener('load', () => resolve(globalThis.LOG_EXAMPLES));
       script.addEventListener('error', () => {
         examplesPromise = null;
         script.remove();
@@ -885,7 +885,7 @@ document.getElementById('clearBtn').addEventListener('click', () => {
 // copy of the page happens to be running from (e.g. a local file or a dev
 // server) — otherwise a link built while testing locally would be useless
 // to anyone else.
-const HOSTED_SITE_URL = 'https://jinteki.win/trace/';
+const HOSTED_SITE_URL = 'https://jinteki.win/log-analyzer/';
 
 function bytesToBase64Url(bytes){
   let binary = '';
@@ -982,15 +982,14 @@ document.getElementById('permalinkBtn').addEventListener('click', async () => {
   }
 });
 
-// ---- Report a bug: opens a prefilled GitHub issue. The log link is built
-// the same way the plain "Share link" button does (compressed + embedded in
-// the URL fragment, never sent anywhere) and dropped into the issue body —
-// but that means a big log can make the resulting GitHub URL too long for
-// the browser/GitHub to accept as a prefill, so past a size threshold this
-// falls back to copying the template (share link included) to the
-// clipboard and opening a blank issue for the user to paste it into.
+// ---- Report a bug: copies a report to paste into a Discord message to the
+// author (Discord links can't prefill a message). The log link in it is built
+// the same way the plain "Share link" button does: compressed + embedded in
+// the URL fragment, never sent anywhere. That makes most reports longer than
+// one Discord message, so the status line then says what to do about it.
+const REPORT_CONTACT = 'inermis';
+const DISCORD_MESSAGE_LIMIT = 2000; // characters, without Nitro
 const BUG_REPORT_TEMPLATE = (logLine) => `**What is the problem:**\n\n\n**How it is now:**\n\n\n**How it is expected to be:**\n\n\n**Link to the log:** ${logLine}\n`;
-const NEW_ISSUE_URL = 'https://github.com/adamstradomski/jinteki-analyzer/issues/new';
 
 document.getElementById('reportBugBtn').addEventListener('click', async () => {
   const text = logInput.value;
@@ -1004,18 +1003,16 @@ document.getElementById('reportBugBtn').addEventListener('click', async () => {
     }
   }
   const body = BUG_REPORT_TEMPLATE(logLine);
-  const prefillUrl = NEW_ISSUE_URL + '?title=' + encodeURIComponent('Bug report') + '&body=' + encodeURIComponent(body);
-  if (prefillUrl.length > 8000){
-    window.open(NEW_ISSUE_URL, '_blank');
-    try {
-      await navigator.clipboard.writeText(body);
-      statusMsg.textContent = 'The log is too large to prefill via link — opened a blank issue instead and copied the bug report template (with share link) to your clipboard. Paste it in.';
-    } catch (e) {
-      statusMsg.textContent = "The log is too large to prefill via link, and the template couldn't be copied automatically (" + e.message + '). Opened a blank issue — copy the share link from the "Share link" button above and paste it in manually.';
-    }
-  } else {
-    window.open(prefillUrl, '_blank');
+  try {
+    await navigator.clipboard.writeText(body);
+  } catch (e) {
+    statusMsg.textContent = `Message ${REPORT_CONTACT} on Discord: say what is wrong and add a link to the log from the "Share link" button. (The report template couldn't be copied automatically.)`;
+    return;
   }
+  statusMsg.textContent = `Bug report template copied. Paste it into a Discord message to ${REPORT_CONTACT} and fill it in.`
+    + (body.length > DISCORD_MESSAGE_LIMIT
+      ? ' With this log it is too long for one Discord message: send it as a text file, or replace the log link with a short one ("Share link", then "Shorten link").'
+      : '');
 });
 
 document.getElementById('copyPermalinkBtn').addEventListener('click', () => {

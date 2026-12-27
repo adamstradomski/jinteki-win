@@ -1,8 +1,8 @@
-// Trace parser: turns a pasted jinteki.net game log into the stats, series and
+// Log Analyzer parser: turns a pasted jinteki.net game log into the stats, series and
 // flags that app.js renders. Pure data in, data out: no DOM, no network, no
-// storage, so it also runs in Node (see test/trace/). Loaded as a classic script
+// storage, so it also runs in Node (see test/log-analyzer/). Loaded as a classic script
 // before app.js (the page must keep working opened as a local file, so no ES
-// modules); everything it exports hangs off globalThis.TraceParser.
+// modules); everything it exports hangs off globalThis.LogParser.
 (function(){
 'use strict';
 
@@ -1734,5 +1734,5 @@ function evaluateAchievements(data){
   return earned;
 }
 
-globalThis.TraceParser = { parseLog, evaluateAchievements, ACHIEVEMENTS };
+globalThis.LogParser = { parseLog, evaluateAchievements, ACHIEVEMENTS };
 })();
