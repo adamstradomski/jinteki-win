@@ -98,6 +98,8 @@ def _upload_log() -> None:
 
 
 def _finish(res: RunResult, command: str) -> None:
+    if res.endpoints:
+        log.info("http_endpoint_report", command=command, endpoints=res.endpoint_report())
     log.info("run_summary", command=command, **res.summary())
     _upload_log()
     raise typer.Exit(res.exit_code)

@@ -151,6 +151,48 @@ logs `log_upload_failed` and does not change the exit code. `report` is read-onl
 Logs are not deleted automatically (there is no lifecycle rule on `mr-canonical`); a daily run's log
 is small, a full backfill's a few MB.
 
+### Requests and endpoint timings
+
+Every HTTP request, each retry included, is one `debug` line:
+
+```json
+{"event": "http_request", "host_group": "abr", "method": "GET", "host": "alwaysberunning.net",
+ "path": "/api/entries?id=5379", "endpoint": "alwaysberunning.net/api/entries", "status": 500,
+ "error": null, "attempt": 1, "bytes": 21, "duration_ms": 1834.2, "level": "debug", …}
+```
+
+`duration_ms` runs from sending the request to the last byte of the answer; the politeness wait
+before it is not included. `status` is `null` and `error` names the exception when no answer came
+(a timeout or connection error). `endpoint` is the URL without its query, with IDs, UUIDs and dates
+replaced (`tournaments.nullsignal.games/tournaments/{id}.json`,
+`netrunnerdb.com/api/2.0/public/decklists/by_date/{date}`).
+
+Every command that makes requests logs `http_endpoint_report` right before `run_summary`
+(`backfill --plan` logs neither), one entry per endpoint, the one with the most time spent first:
+
+```json
+{"event": "http_endpoint_report", "command": "run-all", "endpoints": [
+  {"endpoint": "alwaysberunning.net/api/entries", "calls": 380, "errors": 4,
+   "min_ms": 310, "avg_ms": 2950, "max_ms": 30012, "total_s": 1121.0}, …]}
+```
+
+`errors` counts 5xx, 429, transport errors and responses over the size cap. To read a run's lines
+back: `zcat <log>.jsonl.gz | grep '"http_endpoint_report"'`.
+
+### Known 5xx failures
+
+An item whose fetch still answers 5xx after the usual retries (4 attempts, backing off 2, 4 and 8
+seconds) is added to `state/known_5xx.json` in `mr-canonical` (`known_5xx_added`). From then on it
+is tried **once** per run when the frontier says it is due: no retries, no backoff, and the failure
+does not count towards the host's circuit breaker (`known_5xx_still_failing`). The first run in which
+it gets any other answer (200, 304, 404 …) removes it (`known_5xx_removed`). A timeout or connection
+error leaves the list unchanged, and so does a 429, which still counts towards the breaker; a
+`Retry-After` delays the host's next request. A failing `robots.txt` is retried as usual and never
+adds an item. `backfill --cobra ID --abr ID` ignores
+the list and retries those tournaments in full. Each ingest ends with a `known_5xx` line giving the
+count and keys. The frontier still backs a failing item off (6 hours, doubling, at most 30 days) and
+freezes it after 8 failures; a frozen item stays on the list until a reload fetches it.
+
 ## Reading the quality report
 
 `docker run … market-research:<tag> report` prints the latest published `quality/report.json` (the

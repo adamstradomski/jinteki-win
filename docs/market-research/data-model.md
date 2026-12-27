@@ -121,6 +121,7 @@ Examples of every record type are in `market-research/tests/fixtures/expected/so
 | `ingest_quality.json` | drift warnings, quarantine entries, rejected deck references |
 | `normalize_quality.json` | unresolved cards and identities, links and link mismatches, skipped tournaments |
 | `cobra_abr_codes.json` | Cobra ID → ABR code, to skip ABR entries of linked events without claims |
+| `known_5xx.json` | frontier items whose fetch still got a 5xx after every retry: `{key: {status, first_failed, last_failed, failures}}` (`failures` counts runs). A listed item is tried once per run, without retries; the first run it gets another answer removes it. See [operations](operations.md#known-5xx-failures). |
 
 Frontier keys: `abr:list:{recent|sweep|full}`, `abr:event:{id}`, `abr:entries:{id}`, `cobra:index`,
 `cobra:catalog:{kind}`, `cobra:tournament:{id}`, `cobra:settings:{id}`, `cobra:deck:{tid}:{pid}`,

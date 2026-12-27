@@ -11,7 +11,7 @@ import pytest
 from helpers import make_env
 from market_research.clock import FakeClock
 from market_research.frontier import LIVE_INTERVAL, Frontier
-from market_research.ingest import Ingestor, ReloadNotFound
+from market_research.ingest import KNOWN_5XX_KEY, Ingestor, ReloadNotFound
 from market_research.records import CobraTournament, dump
 from market_research.sources import abr
 from market_research.testing import normalize_url
@@ -464,3 +464,107 @@ def test_interrupted_backfill_resumes_without_refetching(tmp_path, clock, monkey
     refetched = [u for u in again if u in done_first and not any(x in u for x in listing)]
     assert boom in again
     assert refetched == []
+
+
+# ----- known 5xx: items that kept failing are tried once per run -----
+
+NRTM_4990 = "https://tournaments.nullsignal.games/tournaments/4990.json"
+KEY_4990 = "cobra:tournament:4990"
+
+
+def _calls_to(env, url):
+    return sum(u == url for u in urls(env))
+
+
+def _stored_known(env):
+    return env.stores.canonical.get_json(KNOWN_5XX_KEY)
+
+
+def _next_run(env, clock):
+    """Runs again once the failed item is due (failures retry after 6 hours)."""
+    clock.advance(7 * 3600)
+    env.routes.calls.clear()
+    return run(env)
+
+
+def test_new_5xx_is_retried_with_backoff_then_listed(tmp_path, clock):
+    env = make_env(tmp_path, clock)
+    env.routes.override(NRTM_4990, httpx.Response(500))
+    ing, _ = run(env)
+    assert _calls_to(env, NRTM_4990) == 4
+    assert ing.known_5xx[KEY_4990]["status"] == 500
+    assert _stored_known(env)[KEY_4990]["failures"] == 1
+    (e,) = _logged(env, "known_5xx_added")
+    assert e["key"] == KEY_4990
+
+
+def test_listed_item_is_tried_once_and_stays_listed(tmp_path, clock):
+    env = make_env(tmp_path, clock)
+    env.routes.override(NRTM_4990, httpx.Response(500))
+    run(env)
+    _next_run(env, clock)
+    assert _calls_to(env, NRTM_4990) == 1
+    stored = _stored_known(env)[KEY_4990]
+    assert stored["failures"] == 2 and stored["first_failed"] < stored["last_failed"]
+
+
+def test_listed_item_that_answers_leaves_the_list(tmp_path, clock):
+    env = make_env(tmp_path, clock)
+    env.routes.override(NRTM_4990, httpx.Response(500))
+    run(env)
+    env.routes.overrides.clear()
+    ing, _ = _next_run(env, clock)
+    assert _calls_to(env, NRTM_4990) == 1
+    assert KEY_4990 not in ing.known_5xx and KEY_4990 not in _stored_known(env)
+    assert [e["key"] for e in _logged(env, "known_5xx_removed")] == [KEY_4990]
+
+
+def test_listed_item_answering_404_leaves_the_list(tmp_path, clock):
+    env = make_env(tmp_path, clock)
+    env.routes.override(NRTM_4990, httpx.Response(500))
+    run(env)
+    env.routes.override(NRTM_4990, httpx.Response(404))
+    _next_run(env, clock)
+    assert KEY_4990 not in _stored_known(env)
+
+
+def test_listed_item_with_a_transport_error_stays_listed(tmp_path, clock):
+    env = make_env(tmp_path, clock)
+    env.routes.override(NRTM_4990, httpx.Response(500))
+    run(env)
+    real = env.routes.respond
+
+    def flaky(request):
+        if str(request.url) == NRTM_4990:
+            env.routes.calls.append(request)
+            raise httpx.ConnectError("boom")
+        return real(request)
+
+    env.routes.respond = flaky  # type: ignore[method-assign]
+    _next_run(env, clock)
+    assert _stored_known(env)[KEY_4990]["failures"] == 1  # no answer: neither removed nor counted
+
+
+def test_429_after_retries_is_not_listed(tmp_path, clock):
+    env = make_env(tmp_path, clock)
+    env.routes.override(NRTM_4990, httpx.Response(429, headers={"Retry-After": "1"}))
+    ing, _ = run(env)
+    assert KEY_4990 not in ing.known_5xx
+
+
+def test_reload_retries_a_listed_tournament_in_full(tmp_path, clock):
+    env = make_env(tmp_path, clock)
+    run(env)
+    env.stores.canonical.put_json(KNOWN_5XX_KEY, {KEY_4990: {"status": 500, "failures": 3}})
+    env.routes.override(NRTM_4990, httpx.Response(500))
+    env.routes.calls.clear()
+    _serve_cobra_show(env, 4990)
+    _reloader(env).reload(cobra_ids=[4990])
+    assert _calls_to(env, NRTM_4990) == 4
+
+
+def test_failing_robots_txt_lists_no_item(tmp_path, clock):
+    env = make_env(tmp_path, clock)
+    env.routes.override("https://tournaments.nullsignal.games/robots.txt", httpx.Response(503))
+    ing, _ = run(env)
+    assert ing.known_5xx == {}  # no item's own URL was ever requested

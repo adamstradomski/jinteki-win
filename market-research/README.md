@@ -320,8 +320,11 @@ market-research import-decks data/worlds26_long_format_decklists.csv --cobra 513
 
 Logs are JSON lines on stdout. The first line (`run_log`) names the R2 key the log is uploaded to
 (`logs/<date>/<start>-<command>.jsonl.gz` in the canonical bucket) and the last is `run_summary`
-(requests per host, 304s, new records, decks added, slices published, duration). See
-[operations.md](../docs/market-research/operations.md#run-logs).
+(requests per host, 304s, new records, decks added, slices published, duration). Every HTTP request
+is a `debug` line `http_request` (path, status, attempt, bytes, `duration_ms`), and a command that
+made requests logs `http_endpoint_report` (calls, errors and min/avg/max ms per endpoint) just before
+`run_summary`. Items that keep answering 5xx are listed in `state/known_5xx.json` and tried once per
+run. See [operations.md](../docs/market-research/operations.md#run-logs).
 
 ### Through Docker
 

@@ -12,6 +12,7 @@ import threading
 import time
 from collections.abc import Callable, Iterable, Iterator
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import nullcontext
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from typing import Any
@@ -48,6 +49,10 @@ log = logs.get("market_research.ingest")
 
 QUALITY_KEY = "state/ingest_quality.json"
 LINKS_KEY = "state/cobra_abr_codes.json"
+# Items whose fetch still answered 5xx after every retry: {item key: {status, first_failed,
+# last_failed, failures}}. A listed item is tried once per run, without retries; it leaves the list
+# the first run it gets any other answer.
+KNOWN_5XX_KEY = "state/known_5xx.json"
 DISCOVERY_PRIORITY = 10_000_000.0
 BY_DATE_PRIORITY = 5_000_000.0
 BY_DATE_WINDOW = (-1, 14)  # days around an event in which its decklists are usually published
@@ -127,6 +132,8 @@ class Ingestor:
         self._prev_quality: dict[str, Any] = prev_q if isinstance(prev_q, dict) else {}
         links = stores.canonical.get_json(LINKS_KEY)
         self.cobra_abr_codes: dict[str, str] = links if isinstance(links, dict) else {}
+        known = stores.canonical.get_json(KNOWN_5XX_KEY)
+        self.known_5xx: dict[str, dict[str, Any]] = known if isinstance(known, dict) else {}
         self.handlers: dict[str, Callable[[Item], None]] = {
             "abr_list_recent": self.h_abr_list,
             "abr_list_sweep": self.h_abr_list,
@@ -307,6 +314,7 @@ class Ingestor:
                     break
         finally:
             self.flush()
+            log.info("known_5xx", count=len(self.known_5xx), keys=sorted(self.known_5xx))
         return self.stats
 
     def _round(self, work: dict[str, list[Item]]) -> bool:
@@ -324,22 +332,31 @@ class Ingestor:
                 break
             if it.frozen or it.next_due > self.now:
                 continue
+            # A reload asks for its tournaments in full, so it retries even known failures.
+            single = it.key in self.known_5xx and not (self._reload is not None and it.key in self._reload)
+            answered = True  # the host gave an answer other than 5xx (or the handler made no request)
             try:
-                self.handlers[it.kind](it)
+                with self.http.single_attempt() if single else nullcontext():
+                    self.handlers[it.kind](it)
                 progressed = True
             except Deferred:
                 continue
             except BudgetExhausted:
                 log.info("budget_exhausted", host_group=group)
                 self._stopped.add(group)
+                answered = False
             except HostTripped:
                 log.warning("host_stopped", host_group=group, key=it.key)
                 self._stopped.add(group)
+                answered = False
             except (FetchFailed, NotFound) as e:
                 with self._lock:
                     self.frontier.fail(it, self.now, type(e).__name__)
                 if isinstance(e, FetchFailed):
                     log.warning("item_fetch_failed", key=it.key, reason=str(e))
+                    answered = False
+                    if e.status is not None and e.status >= 500:
+                        self._note_5xx(it, e.status)
                 progressed = True
             except RequestRefused as e:
                 with self._lock:
@@ -353,12 +370,36 @@ class Ingestor:
                 with self._lock:
                     self.frontier.fail(it, self.now, "quarantined", retry_s=86400)
                 progressed = True
+            if answered and it.key in self.known_5xx:
+                with self._lock:
+                    entry = self.known_5xx.pop(it.key, None)
+                if entry is not None:
+                    log.info("known_5xx_removed", key=it.key, failures=entry.get("failures"))
             with self._lock:
                 self.stats.items_done += 1
                 self.stats.status(it.last_status or "none")
                 self._since_flush += 1
             self.maybe_flush()
         return progressed
+
+    def _note_5xx(self, it: Item, status: int) -> None:
+        """Lists an item whose fetch failed with a 5xx, or counts one more failed run for it."""
+        now = self.fetched_at()
+        with self._lock:
+            entry = self.known_5xx.get(it.key)
+            if entry is None:
+                self.known_5xx[it.key] = {
+                    "status": status,
+                    "first_failed": now,
+                    "last_failed": now,
+                    "failures": 1,
+                }
+            else:
+                entry.update(status=status, last_failed=now, failures=int(entry.get("failures", 0)) + 1)
+        if entry is None:
+            log.warning("known_5xx_added", key=it.key, status=status)
+        else:
+            log.info("known_5xx_still_failing", key=it.key, status=status, failures=entry["failures"])
 
     def maybe_flush(self) -> None:
         with self._lock:
@@ -372,6 +413,7 @@ class Ingestor:
         with self._lock:
             self.frontier.save(self.stores.canonical)
             self.stores.canonical.put_json(LINKS_KEY, self.cobra_abr_codes)
+            self.stores.canonical.put_json(KNOWN_5XX_KEY, dict(sorted(self.known_5xx.items())))
             prev = self._prev_quality
             cur = self.quality.to_json()
             drift = {

@@ -3,6 +3,7 @@ from __future__ import annotations
 import io
 import json
 import random
+import threading
 
 import httpx
 import pytest
@@ -13,16 +14,19 @@ from market_research.clock import FakeClock
 from market_research.config import Settings
 from market_research.http import (
     BudgetExhausted,
+    EndpointStats,
     FetchFailed,
     HostTripped,
     PoliteHttp,
     RequestRefused,
     ResponseTooLarge,
+    endpoint_of,
 )
 from market_research.storage import LocalObjectStore
 
 ABR = "https://alwaysberunning.net"
 NRDB = "https://netrunnerdb.com"
+COBRA = "https://tournaments.nullsignal.games"
 
 
 def make(settings: Settings, clock: FakeClock, rng: random.Random, **kw: object) -> PoliteHttp:
@@ -326,3 +330,246 @@ def test_fetch_failed_message_names_the_url(settings, clock, rng, mock):
     mock.get(f"{ABR}/api/x").respond(503)
     with pytest.raises(FetchFailed, match=r"^abr: retries exhausted for https://alwaysberunning\.net/api/x$"):
         make(settings, clock, rng).get(f"{ABR}/api/x")
+
+
+# ----- request log and endpoint timing -----
+
+
+def test_every_attempt_is_logged_with_path_status_and_attempt(settings, clock, rng, mock, events):
+    settings.max_failures = 99
+    mock.get(f"{ABR}/api/entries").mock(side_effect=[httpx.Response(500), httpx.Response(200, json={})])
+    make(settings, clock, rng).get(f"{ABR}/api/entries?id=5379")
+    logged = [e for e in events("http_request") if e["path"] != "/robots.txt"]
+    assert [(e["path"], e["status"], e["attempt"], e["level"]) for e in logged] == [
+        ("/api/entries?id=5379", 500, 1, "debug"),
+        ("/api/entries?id=5379", 200, 2, "debug"),
+    ]
+    assert {(e["host"], e["host_group"], e["method"]) for e in logged} == {
+        ("alwaysberunning.net", "abr", "GET")
+    }
+
+
+def test_request_time_excludes_the_politeness_wait(settings, clock, rng, mock, events):
+    def slow(request):
+        clock.advance(0.25)  # the server takes 250 ms to answer
+        return httpx.Response(200, json={})
+
+    mock.get(f"{ABR}/api/x").mock(side_effect=slow)
+    h = make(settings, clock, rng)
+    h.get(f"{ABR}/api/x")
+    h.get(f"{ABR}/api/x")  # waits about 2 s for its turn first
+    assert any(s > 1 for s in clock.sleeps)
+    timed = [e["duration_ms"] for e in events("http_request") if e["path"] == "/api/x"]
+    assert timed == [250.0, 250.0]
+
+
+def test_transport_error_is_logged_without_a_status(settings, clock, rng, mock, events):
+    mock.get(f"{ABR}/t").mock(side_effect=[httpx.ConnectError("boom"), httpx.Response(200, json={})])
+    make(settings, clock, rng).get(f"{ABR}/t")
+    first = next(e for e in events("http_request") if e["path"] == "/t")
+    assert (first["status"], first["error"], first["bytes"]) == (None, "ConnectError", 0)
+
+
+def test_response_size_is_logged(settings, clock, rng, mock, events):
+    mock.get(f"{ABR}/api/x").respond(200, content=b"x" * 123)
+    make(settings, clock, rng).get(f"{ABR}/api/x")
+    (e,) = [e for e in events("http_request") if e["path"] == "/api/x"]
+    assert e["bytes"] == 123
+
+
+def test_a_failing_request_log_never_fails_the_request(settings, clock, rng, mock, events, monkeypatch):
+    import market_research.http as http_mod
+
+    def broken(url):
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(http_mod, "endpoint_of", broken)
+    mock.get(f"{ABR}/api/x").respond(200, json={"ok": 1})
+    assert make(settings, clock, rng).get(f"{ABR}/api/x").json() == {"ok": 1}
+    assert events("http_request_log_failed")[0]["error"] == "RuntimeError"
+
+
+@pytest.mark.parametrize(
+    ("url", "endpoint"),
+    [
+        # a numeric segment, with or without a file extension
+        (
+            f"{COBRA}/api/v1/public/tournaments/3879",
+            "tournaments.nullsignal.games/api/v1/public/tournaments/{id}",
+        ),
+        (f"{COBRA}/tournaments/3879.json", "tournaments.nullsignal.games/tournaments/{id}.json"),
+        (
+            f"{COBRA}/tournaments/12/players/34/view_decks",
+            "tournaments.nullsignal.games/tournaments/{id}/players/{id}/view_decks",
+        ),
+        # a date
+        (
+            f"{NRDB}/api/2.0/public/decklists/by_date/2026-10-30",
+            "netrunnerdb.com/api/2.0/public/decklists/by_date/{date}",
+        ),
+        # a UUID, in either case
+        (
+            f"{NRDB}/api/2.0/public/deck/0a1B2c3D-0a1b-2c3d-4e5f-0a1b2c3d4e5f",
+            "netrunnerdb.com/api/2.0/public/deck/{uuid}",
+        ),
+        # the query is left out
+        (f"{ABR}/api/entries?id=5379", "alwaysberunning.net/api/entries"),
+        (
+            f"{ABR}/api/tournaments/results?limit=200&offset=400",
+            "alwaysberunning.net/api/tournaments/results",
+        ),
+        # a version number is not an ID
+        (f"{NRDB}/api/2.0/public/decklist/xyz", "netrunnerdb.com/api/2.0/public/decklist/xyz"),
+        # non-ASCII digits are not an ID or a date
+        (f"{ABR}/api/٣٤", "alwaysberunning.net/api/٣٤"),
+        (f"{NRDB}/by_date/٢٠٢٦-١٠-٣٠", "netrunnerdb.com/by_date/٢٠٢٦-١٠-٣٠"),
+        # the host is lower-cased
+        ("https://AlwaysBeRunning.net/api/x", "alwaysberunning.net/api/x"),
+    ],
+)
+def test_endpoint_of(url, endpoint):
+    assert endpoint_of(url) == endpoint
+
+
+def test_endpoint_stats_min_avg_max(settings, clock, rng, mock):
+    times = iter([0.1, 0.3, 0.2])
+
+    def timed(request):
+        clock.advance(next(times))
+        return httpx.Response(200, json={})
+
+    mock.get(f"{ABR}/api/entries").mock(side_effect=timed)
+    h = make(settings, clock, rng)
+    for tid in (1, 2, 3):
+        h.get(f"{ABR}/api/entries?id={tid}")
+    st = h.endpoint_stats()["alwaysberunning.net/api/entries"]
+    assert st.report("e") == {
+        "endpoint": "e",
+        "calls": 3,
+        "errors": 0,
+        "min_ms": 100,
+        "avg_ms": 200,
+        "max_ms": 300,
+        "total_s": 0.6,
+    }
+
+
+def test_endpoint_stats_count_5xx_and_transport_errors(settings, clock, rng, mock):
+    settings.max_failures = 99
+    mock.get(f"{ABR}/api/x").mock(
+        side_effect=[httpx.Response(503), httpx.ConnectError("boom"), httpx.Response(404)]
+    )
+    h = make(settings, clock, rng)
+    h.get(f"{ABR}/api/x")
+    st = h.endpoint_stats()["alwaysberunning.net/api/x"]
+    assert (st.calls, st.errors) == (3, 2)  # a 404 is an answer, not an error
+
+
+def test_endpoint_stats_merge():
+    a, b = EndpointStats(), EndpointStats()
+    a.add(0.2, error=False)
+    b.add(0.1, error=True)
+    b.add(0.5, error=False)
+    a.merge(b)
+    a.merge(EndpointStats())  # an empty one changes nothing
+    assert (a.calls, a.errors, a.min_s, a.max_s, round(a.total_s, 6)) == (3, 1, 0.1, 0.5, 0.8)
+
+
+# ----- single attempt (known 5xx) -----
+
+
+def test_single_attempt_makes_one_request_without_backoff(settings, clock, rng, mock):
+    route = mock.get(f"{ABR}/api/x").respond(500)
+    h = make(settings, clock, rng)
+    with h.single_attempt(), pytest.raises(FetchFailed, match="single attempt failed") as e:
+        h.get(f"{ABR}/api/x")
+    assert route.call_count == 1
+    assert e.value.status == 500
+
+
+def test_single_attempt_failure_does_not_move_the_breaker(settings, clock, rng, mock):
+    mock.get(f"{ABR}/api/x").respond(500)
+    h = make(settings, clock, rng)
+    with h.single_attempt(), pytest.raises(FetchFailed):
+        h.get(f"{ABR}/api/x")
+    assert h.stats()["abr"].consecutive_failures == 0
+
+
+def test_single_attempt_ends_with_its_block(settings, clock, rng, mock):
+    settings.max_failures = 99
+    route = mock.get(f"{ABR}/api/x").respond(500)
+    h = make(settings, clock, rng)
+    with h.single_attempt(), pytest.raises(FetchFailed):
+        h.get(f"{ABR}/api/x")
+    with pytest.raises(FetchFailed):
+        h.get(f"{ABR}/api/x")
+    assert route.call_count == 1 + 4
+
+
+def test_single_attempt_is_per_thread(settings, clock, rng, mock):
+    settings.max_failures = 99
+    route = mock.get(f"{ABR}/api/x").respond(500)
+    h = make(settings, clock, rng)
+    failed: list[int | None] = []
+
+    def other():
+        try:
+            h.get(f"{ABR}/api/x")
+        except FetchFailed as e:
+            failed.append(e.status)
+
+    with h.single_attempt():
+        t = threading.Thread(target=other)
+        t.start()
+        t.join()
+    assert failed == [500]
+    assert route.call_count == 4  # the other thread retried as usual
+
+
+def test_fetch_failed_keeps_the_last_status(settings, clock, rng, mock):
+    settings.max_failures = 99
+    mock.get(f"{ABR}/api/x").mock(side_effect=[httpx.Response(500)] * 3 + [httpx.Response(502)])
+    with pytest.raises(FetchFailed) as e:
+        make(settings, clock, rng).get(f"{ABR}/api/x")
+    assert e.value.status == 502
+
+
+def test_fetch_failed_after_transport_errors_has_no_status(settings, clock, rng, mock):
+    settings.max_failures = 99
+    mock.get(f"{ABR}/api/x").mock(side_effect=httpx.ConnectError("boom"))
+    with pytest.raises(FetchFailed) as e:
+        make(settings, clock, rng).get(f"{ABR}/api/x")
+    assert e.value.status is None
+
+
+def test_single_attempt_honours_retry_after(settings, clock, rng, mock):
+    mock.get(f"{ABR}/api/x").respond(503, headers={"Retry-After": "120"})
+    mock.get(f"{ABR}/api/y").respond(200, json={})
+    h = make(settings, clock, rng)
+    with h.single_attempt(), pytest.raises(FetchFailed):
+        h.get(f"{ABR}/api/x")
+    h.get(f"{ABR}/api/y")  # the next request to the host waits as long as it was asked to
+    assert max(clock.sleeps) == pytest.approx(120)
+
+
+def test_single_attempt_429_moves_the_breaker(settings, clock, rng, mock):
+    route = mock.get(f"{ABR}/api/x").respond(429)
+    h = make(settings, clock, rng)
+    with h.single_attempt():
+        for _ in range(settings.max_failures - 1):
+            with pytest.raises(FetchFailed):
+                h.get(f"{ABR}/api/x")
+        with pytest.raises(HostTripped):  # the host is limiting us: not the URL's known failure
+            h.get(f"{ABR}/api/x")
+    assert route.call_count == settings.max_failures
+
+
+def test_failing_robots_txt_is_retried_and_is_not_the_urls_own_failure(settings, clock, rng):
+    with respx.mock(assert_all_called=False) as m:
+        robots = m.get(f"{ABR}/robots.txt").respond(503)
+        url = m.get(f"{ABR}/api/x").respond(200, json={})
+        h = make(settings, clock, rng)
+        with h.single_attempt(), pytest.raises(FetchFailed) as e:
+            h.get(f"{ABR}/api/x")
+    assert (robots.call_count, url.call_count) == (4, 0)
+    assert e.value.status is None
